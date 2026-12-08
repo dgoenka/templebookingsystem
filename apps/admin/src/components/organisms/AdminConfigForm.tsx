@@ -94,10 +94,10 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
         <Card>
           <CardContent sx={{ p: 3 }}>
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 8 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
-                  label="Festival Name"
+                  label="Event Name"
                   value={form.festivalName}
                   onChange={(e) => setForm((p) => ({ ...p, festivalName: e.target.value }))}
                 />
@@ -105,11 +105,83 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
+                  label="URL Slug"
+                  value={form.slug ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 2 }}>
+                <TextField
+                  fullWidth
                   label="Currency Code"
                   value={form.currency}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))
                   }
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 8 }}>
+                <TextField
+                  fullWidth
+                  label="Tagline"
+                  value={form.tagline ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, tagline: e.target.value }))}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={form.isPublished !== false}
+                      onChange={(e) => setForm((p) => ({ ...p, isPublished: e.target.checked }))}
+                    />
+                  }
+                  label="Published on Homepage"
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  fullWidth
+                  multiline
+                  minRows={4}
+                  label="Event Description (shown on customer homepage)"
+                  value={form.description ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField
+                  fullWidth
+                  label="Hero Image URL"
+                  value={form.heroImageUrl ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, heroImageUrl: e.target.value }))}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField
+                  fullWidth
+                  label="Gallery Image URLs (comma-separated)"
+                  value={(form.galleryImageUrls ?? []).join(', ')}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      galleryImageUrls: e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    }))
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField
+                  fullWidth
+                  label="Add-On Product Label"
+                  value={form.addonLabel ?? 'Dandiya Sticks'}
+                  onChange={(e) => setForm((p) => ({ ...p, addonLabel: e.target.value }))}
                 />
               </Grid>
 

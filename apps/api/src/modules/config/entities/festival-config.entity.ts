@@ -1,17 +1,42 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { FestivalDay, FestivalPricingConfig } from '@garba/shared';
 
 /**
- * TypeORM entity storing configurable festival pricing, age thresholds, and active dates.
- * Eliminates hardcoded business constants so temple organizers can adjust rules dynamically.
+ * TypeORM entity storing configurable festival/event pricing, CMS details, age thresholds, and active dates.
+ * Eliminates hardcoded business constants so temple organizers can manage multiple events dynamically.
  */
 @Entity({ name: 'festival_configs' })
 export class FestivalConfigEntity implements FestivalPricingConfig {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  slug?: string;
+
   @Column({ type: 'varchar', length: 160, default: 'Sharad Navratri Garba Festival 2026' })
   festivalName: string;
+
+  @Column({ type: 'varchar', length: 240, nullable: true })
+  tagline?: string;
+
+  @Column({ type: 'text', nullable: true })
+  description?: string;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  heroImageUrl?: string;
+
+  @Column({ type: 'jsonb', default: [] })
+  galleryImageUrls?: string[];
+
+  @Column({ type: 'varchar', length: 120, default: 'Dandiya Sticks' })
+  addonLabel?: string;
+
+  @Column({ type: 'boolean', default: true })
+  isPublished: boolean;
+
+  @Column({ type: 'int', default: 0 })
+  displayOrder: number;
 
   @Column({ type: 'varchar', length: 8, default: 'USD' })
   currency: string;

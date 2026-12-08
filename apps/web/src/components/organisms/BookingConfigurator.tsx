@@ -183,6 +183,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     setErrorMessages([]);
 
     const payload: CreateBookingPayload = {
+      eventId: config.id,
       payer: {
         fullName: fullName.trim(),
         email: email.trim(),

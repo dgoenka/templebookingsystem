@@ -37,10 +37,52 @@ export class FestivalDayDto implements FestivalDay {
  * DTO for updating festival pricing, age thresholds, and dates.
  */
 export class UpdateFestivalConfigDto {
+  @ApiPropertyOptional({ example: 'sharad-navratri-garba-2026' })
+  @IsOptional()
+  @IsString()
+  slug?: string;
+
   @ApiPropertyOptional({ example: 'Sharad Navratri Garba Festival 2026' })
   @IsOptional()
   @IsString()
   festivalName?: string;
+
+  @ApiPropertyOptional({ example: 'Nine Nights of Devotion, Garba & Dandiya Raas' })
+  @IsOptional()
+  @IsString()
+  tagline?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ example: '/images/garba-hero.jpg' })
+  @IsOptional()
+  @IsString()
+  heroImageUrl?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  galleryImageUrls?: string[];
+
+  @ApiPropertyOptional({ example: 'Dandiya Sticks' })
+  @IsOptional()
+  @IsString()
+  addonLabel?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isPublished?: boolean;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  displayOrder?: number;
 
   @ApiPropertyOptional({ example: 'USD' })
   @IsOptional()

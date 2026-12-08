@@ -52,6 +52,17 @@ export class SeedService implements OnApplicationBootstrap {
     } else {
       this.logger.warn('SEED_VOLUNTEER_PASSWORD not set; skipping default volunteer user seed.');
     }
+
+    const seniorVolunteerPassword =
+      this.envConfig.get<string>('SEED_SENIOR_VOLUNTEER_PASSWORD') || volunteerPassword;
+    if (seniorVolunteerPassword) {
+      await this.authService.ensureStaffUser({
+        username: 'senior_volunteer',
+        fullName: 'Senior Gate Lead',
+        password: seniorVolunteerPassword,
+        role: 'SENIOR_VOLUNTEER',
+      });
+    }
     const existingCount = await this.bookingRepo.count();
     if (existingCount > 0) {
       this.logger.log(`Database already contains ${existingCount} bookings; skipping seed.`);

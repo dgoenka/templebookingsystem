@@ -7,19 +7,40 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import type { BookingRecord } from '@garba/shared';
-import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import { BookingConfigurator } from '../components/organisms/BookingConfigurator';
 import { ConfirmationReceipt } from '../components/organisms/ConfirmationReceipt';
-import { useFestivalConfig } from '../hooks/useFestivalConfig';
+import { apiClient } from '../services/api';
 
 /**
- * Dedicated ticket booking wizard page (`/book`).
+ * Dedicated ticket booking wizard page (`/book` or `/book/:slug`).
  */
 export function BookingPage() {
-  const { config, loading, error } = useFestivalConfig();
+  const { slug } = useParams<{ slug?: string }>();
+  const [config, setConfig] = useState<FestivalPricingConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        setLoading(true);
+        const cfg = slug ? await apiClient.getEvent(slug) : await apiClient.getConfig();
+        if (active) setConfig(cfg);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Configuration unavailable');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [slug]);
 
   if (loading) {
     return (

@@ -48,6 +48,16 @@ export const apiClient = {
     return request<FestivalPricingConfig>('/config');
   },
 
+  /** Lists all published events for the customer homepage. */
+  listPublishedEvents(): Promise<FestivalPricingConfig[]> {
+    return request<FestivalPricingConfig[]>('/config/events');
+  },
+
+  /** Fetches a single event configuration by slug or UUID. */
+  getEvent(slugOrId: string): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(`/config/events/${encodeURIComponent(slugOrId)}`);
+  },
+
   /** Updates configurable pricing, age thresholds, or festival dates. */
   updateConfig(payload: Partial<FestivalPricingConfig>): Promise<FestivalPricingConfig> {
     return request<FestivalPricingConfig>('/config', {

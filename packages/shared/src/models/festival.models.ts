@@ -21,8 +21,24 @@ export interface FestivalDay {
 export interface FestivalPricingConfig {
   /** Unique configuration ID. */
   id: string;
-  /** Display name of the festival. */
+  /** URL-friendly slug for the event (e.g., "sharad-navratri-garba-2026"). */
+  slug?: string;
+  /** Display name of the festival/event. */
   festivalName: string;
+  /** Short hero subtitle shown on event cards and banners. */
+  tagline?: string;
+  /** Rich event description shown on the customer homepage and event card. */
+  description?: string;
+  /** Primary hero image URL. */
+  heroImageUrl?: string;
+  /** Additional gallery image URLs. */
+  galleryImageUrls?: string[];
+  /** Custom label for the event's add-on product (default: "Dandiya Sticks"). */
+  addonLabel?: string;
+  /** Whether this event is visible on the customer-facing homepage. */
+  isPublished?: boolean;
+  /** Sort order for displaying events. */
+  displayOrder?: number;
   /** ISO 4217 currency code (e.g., "USD"). */
   currency: string;
   /** Minimum age (inclusive) for an Adult ticket (default: 12). */
@@ -161,6 +177,8 @@ export type BookingStatus = 'PAID' | 'PENDING_COUNTER' | 'CANCELLED';
  * Request payload to create and pay for a booking.
  */
 export interface CreateBookingPayload {
+  /** Optional target event/config ID (defaults to active festival). */
+  eventId?: string;
   payer: PayerDetails;
   selection: BookingSelectionInput;
   paymentMethod: PaymentMethod;
@@ -173,6 +191,8 @@ export interface CreateBookingPayload {
  */
 export interface BookingRecord {
   id: string;
+  /** Event/config ID associated with this booking, if multi-event. */
+  eventId?: string;
   /** Short human-friendly confirmation code (e.g., "GRB-8492A"). */
   confirmationCode: string;
   status: BookingStatus;

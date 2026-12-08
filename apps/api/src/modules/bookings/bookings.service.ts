@@ -50,7 +50,9 @@ export class BookingsService {
    * @param payload Booking submission payload.
    */
   async createBooking(payload: CreateBookingPayload): Promise<BookingRecord> {
-    const config = await this.configService.getActiveConfig();
+    const config = payload.eventId
+      ? await this.configService.getEventBySlugOrId(payload.eventId)
+      : await this.configService.getActiveConfig();
     const issues = validateBookingPayload(payload, config);
 
     if (issues.length > 0) {
@@ -68,6 +70,7 @@ export class BookingsService {
       payload.paymentMethod === 'COUNTER_RESERVED' ? 'PENDING_COUNTER' : 'PAID';
 
     const entity = this.bookingRepo.create({
+      eventId: config.id,
       confirmationCode,
       status,
       paymentMethod: payload.paymentMethod,

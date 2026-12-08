@@ -82,6 +82,30 @@ export const staffApi = {
     });
   },
 
+  listAllEvents(): Promise<FestivalPricingConfig[]> {
+    return request<FestivalPricingConfig[]>('/config/events/all');
+  },
+
+  createEvent(payload: Partial<FestivalPricingConfig>): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>('/config/events', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateEvent(id: string, payload: Partial<FestivalPricingConfig>): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(`/config/events/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteEvent(id: string): Promise<{ deleted: true }> {
+    return request<{ deleted: true }>(`/config/events/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
   listVolunteerBookings(params: {
     search?: string;
     status?: string;

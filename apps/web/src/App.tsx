@@ -18,6 +18,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/book" element={<BookingPage />} />
+            <Route path="/book/:slug" element={<BookingPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </MainLayout>

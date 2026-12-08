@@ -25,6 +25,9 @@ export class BookingEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  eventId?: string;
+
   @Index({ unique: true })
   @Column({ type: 'varchar', length: 24 })
   confirmationCode: string;
@@ -71,6 +74,7 @@ export class BookingEntity {
   toRecord(): BookingRecord {
     return {
       id: this.id,
+      eventId: this.eventId ?? undefined,
       confirmationCode: this.confirmationCode,
       status: this.status,
       paymentMethod: this.paymentMethod,

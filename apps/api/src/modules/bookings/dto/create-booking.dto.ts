@@ -108,6 +108,11 @@ export class PayerDetailsDto implements PayerDetails {
  * DTO for creating and paying for a booking.
  */
 export class CreateBookingDto implements CreateBookingPayload {
+  @ApiPropertyOptional({ description: 'Optional event/config ID' })
+  @IsOptional()
+  @IsString()
+  eventId?: string;
+
   @ApiProperty({ type: PayerDetailsDto })
   @ValidateNested()
   @Type(() => PayerDetailsDto)
