@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: garba-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-garba_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-garba_local_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-garba_booking}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - garba_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-garba_user} -d ${POSTGRES_DB:-garba_booking}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: garba-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 3001
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-garba_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-garba_local_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-garba_booking}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:8081}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-replace_with_a_long_random_secret_at_least_32_chars}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-replace_admin_password}
+      SEED_VOLUNTEER_PASSWORD: ${SEED_VOLUNTEER_PASSWORD:-replace_volunteer_password}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      LOCAL_STORAGE_PATH: /app/storage
+    ports:
+      - '${API_PORT:-3001}:3001'
+    volumes:
+      - garba_storage:/app/storage
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: garba-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '8080:80'
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    container_name: garba-admin
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '8081:80'
+
+volumes:
+  garba_pgdata:
+  garba_storage:

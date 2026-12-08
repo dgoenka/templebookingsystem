@@ -1,0 +1,131 @@
+import { Box, Card, CardContent, Chip, Collapse, Stack, Typography } from '@mui/material';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import FamilyRestroomIcon from '@mui/icons-material/FamilyRestroom';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { DayAttendeeSelection, FestivalDay, FestivalPricingConfig } from '@garba/shared';
+import { formatCurrency } from '../atoms/PriceTag';
+import { QuantityStepper } from './QuantityStepper';
+
+/**
+ * Props for {@link DaySelectionCard}.
+ */
+export interface DaySelectionCardProps {
+  day: FestivalDay;
+  selection: DayAttendeeSelection;
+  config: FestivalPricingConfig;
+  onChange: (next: DayAttendeeSelection) => void;
+}
+
+/**
+ * Molecule representing a single festival night card with expandable attendee counters
+ * and a live indicator when a Family Pass is automatically triggered for that night.
+ */
+export function DaySelectionCard({ day, selection, config, onChange }: DaySelectionCardProps) {
+  const { t } = useTranslation();
+  const totalGuests = selection.adults + selection.children + selection.infants;
+  const [expanded, setExpanded] = useState(totalGuests > 0);
+
+  const familyBundles =
+    config.familyPassAdults > 0 && config.familyPassChildren > 0
+      ? Math.min(
+          Math.floor(selection.adults / config.familyPassAdults),
+          Math.floor(selection.children / config.familyPassChildren),
+        )
+      : 0;
+
+  return (
+    <Card
+      variant="outlined"
+      sx={{
+        borderColor: totalGuests > 0 ? 'primary.main' : 'divider',
+        bgcolor: totalGuests > 0 ? 'rgba(184, 59, 29, 0.02)' : 'background.paper',
+      }}
+    >
+      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+        <Box
+          role="button"
+          tabIndex={0}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setExpanded((prev) => !prev);
+            }
+          }}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            gap: 1,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+            <EventAvailableIcon color={totalGuests > 0 ? 'primary' : 'action'} />
+            <Box>
+              <Typography variant="subtitle1" fontWeight={700}>
+                {day.label}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {day.date}
+              </Typography>
+            </Box>
+          </Box>
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {familyBundles > 0 && (
+              <Chip
+                size="small"
+                color="success"
+                icon={<FamilyRestroomIcon />}
+                label={`${familyBundles}x Family`}
+              />
+            )}
+            {totalGuests > 0 && (
+              <Chip
+                size="small"
+                color="primary"
+                label={t('booking.selectedCount', { count: totalGuests })}
+              />
+            )}
+            {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+          </Box>
+        </Box>
+
+        <Collapse in={expanded}>
+          <Stack spacing={1.25} sx={{ mt: 2 }}>
+            <QuantityStepper
+              label={t('booking.adultLabel', { minAge: config.adultMinAge })}
+              caption={t('booking.perPersonDay', {
+                price: formatCurrency(config.dayPassAdultPrice, config.currency),
+              })}
+              value={selection.adults}
+              onChange={(adults) => onChange({ ...selection, adults })}
+            />
+            <QuantityStepper
+              label={t('booking.childLabel', {
+                minAge: config.childMinAge,
+                maxAge: config.adultMinAge - 1,
+              })}
+              caption={t('booking.perPersonDay', {
+                price: formatCurrency(config.dayPassChildPrice, config.currency),
+              })}
+              value={selection.children}
+              onChange={(children) => onChange({ ...selection, children })}
+            />
+            <QuantityStepper
+              label={t('booking.infantLabel', { minAge: config.childMinAge })}
+              caption={t('booking.freeLabel')}
+              value={selection.infants}
+              onChange={(infants) => onChange({ ...selection, infants })}
+            />
+          </Stack>
+        </Collapse>
+      </CardContent>
+    </Card>
+  );
+}

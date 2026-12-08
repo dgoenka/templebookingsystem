@@ -1,0 +1,778 @@
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  Chip,
+  FormControl,
+  FormControlLabel,
+  Grid2 as Grid,
+  Radio,
+  RadioGroup,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from '@mui/material';
+import AllInclusiveIcon from '@mui/icons-material/AllInclusive';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CreditCardIcon from '@mui/icons-material/CreditCard';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import SportsKabaddiIcon from '@mui/icons-material/SportsKabaddi';
+import {
+  calculateBookingPrice,
+  validateBookingPayload,
+  type BookingRecord,
+  type BookingSelectionInput,
+  type CreateBookingPayload,
+  type FestivalPricingConfig,
+  type PaymentMethod,
+  type SupportedLocale,
+} from '@garba/shared';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { apiClient } from '../../services/api';
+import { formatCurrency } from '../atoms/PriceTag';
+import { SectionHeader } from '../atoms/SectionHeader';
+import { DaySelectionCard } from '../molecules/DaySelectionCard';
+import { PriceBreakdownList } from '../molecules/PriceBreakdownList';
+import { QuantityStepper } from '../molecules/QuantityStepper';
+
+/**
+ * Props for {@link BookingConfigurator}.
+ */
+export interface BookingConfiguratorProps {
+  config: FestivalPricingConfig;
+  onBookingConfirmed: (record: BookingRecord) => void;
+}
+
+const EMPTY_SELECTION: BookingSelectionInput = {
+  allDaysAdults: 0,
+  allDaysChildren: 0,
+  allDaysInfants: 0,
+  daySelections: [],
+  dandiyaPairs: 0,
+};
+
+/**
+ * Organism orchestrating the complete Garba ticket selection, real-time pricing
+ * using the shared `@garba/shared` engine, payer validation, and simulated payment.
+ */
+export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfiguratorProps) {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
+  const [selection, setSelection] = useState<BookingSelectionInput>(EMPTY_SELECTION);
+  const [passMode, setPassMode] = useState<'ALL_DAYS' | 'SPECIFIC_DAYS'>('ALL_DAYS');
+  const [selectedDayIds, setSelectedDayIds] = useState<string[]>([]);
+  const [activeStep, setActiveStep] = useState(0);
+  const [stepWarning, setStepWarning] = useState<string | null>(null);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [age, setAge] = useState<string>('30');
+  const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD_SIMULATED');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessages, setErrorMessages] = useState<string[]>([]);
+
+  // Live deterministic pricing computed immediately via shared engine
+  const pricing = useMemo(() => calculateBookingPrice(selection, config), [selection, config]);
+
+  const activeDays = useMemo(
+    () => config.festivalDays.filter((d) => d.isActive),
+    [config.festivalDays],
+  );
+
+  const getDaySelection = (dayId: string) =>
+    selection.daySelections.find((d) => d.dayId === dayId) ?? {
+      dayId,
+      adults: 0,
+      children: 0,
+      infants: 0,
+    };
+
+  const updateDaySelection = (dayId: string, nextCounts: { adults: number; children: number; infants: number }) => {
+    setSelection((prev) => {
+      const filtered = prev.daySelections.filter((d) => d.dayId !== dayId);
+      if (nextCounts.adults + nextCounts.children + nextCounts.infants === 0) {
+        return { ...prev, daySelections: filtered };
+      }
+      return {
+        ...prev,
+        daySelections: [...filtered, { dayId, ...nextCounts }],
+      };
+    });
+  };
+
+  const handleReset = () => {
+    setSelection(EMPTY_SELECTION);
+    setSelectedDayIds([]);
+    setErrorMessages([]);
+    setStepWarning(null);
+    setActiveStep(0);
+  };
+
+  const handlePassModeChange = (nextMode: 'ALL_DAYS' | 'SPECIFIC_DAYS') => {
+    setPassMode(nextMode);
+    setStepWarning(null);
+    setSelection((prev) =>
+      nextMode === 'ALL_DAYS'
+        ? { ...prev, daySelections: [] }
+        : { ...prev, allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0 },
+    );
+    if (nextMode === 'SPECIFIC_DAYS' && selectedDayIds.length === 0 && activeDays[0]) {
+      setSelectedDayIds([activeDays[0].id]);
+    }
+  };
+
+  const toggleSelectedDay = (dayId: string) => {
+    setStepWarning(null);
+    setSelectedDayIds((prev) => {
+      const exists = prev.includes(dayId);
+      const next = exists ? prev.filter((id) => id !== dayId) : [...prev, dayId];
+      if (exists) {
+        setSelection((sel) => ({
+          ...sel,
+          daySelections: sel.daySelections.filter((d) => d.dayId !== dayId),
+        }));
+      }
+      return next;
+    });
+  };
+
+  const totalSelectedPasses =
+    selection.allDaysAdults +
+    selection.allDaysChildren +
+    selection.allDaysInfants +
+    selection.daySelections.reduce((sum, d) => sum + d.adults + d.children + d.infants, 0);
+
+  const goToStep = (nextStep: number) => {
+    setStepWarning(null);
+    if (nextStep > 0 && passMode === 'SPECIFIC_DAYS' && selectedDayIds.length === 0) {
+      setStepWarning('Select at least 1 festival day to continue.');
+      return;
+    }
+    if (nextStep > 1 && totalSelectedPasses === 0) {
+      setStepWarning('Select at least 1 ticket (Adult, Child, or Infant) to continue.');
+      return;
+    }
+    setActiveStep(Math.max(0, Math.min(2, nextStep)));
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setErrorMessages([]);
+
+    const payload: CreateBookingPayload = {
+      payer: {
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        age: Number(age),
+        preferredLocale: i18n.language as SupportedLocale,
+      },
+      selection,
+      paymentMethod,
+      notes: notes.trim() || undefined,
+    };
+
+    const issues = validateBookingPayload(payload, config);
+    if (issues.length > 0) {
+      setErrorMessages(issues.map((issue) => t(issue.messageKey, issue.params)));
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const confirmed = await apiClient.createBooking(payload);
+      onBookingConfirmed(confirmed);
+    } catch (error) {
+      setErrorMessages([
+        error instanceof Error ? error.message : 'Unable to complete booking. Please try again.',
+      ]);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const allDaysCard = (
+    <Card>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <SectionHeader
+          title={t('booking.stepAllDays')}
+          subtitle={t('booking.stepAllDaysDesc')}
+          icon={<AllInclusiveIcon color="primary" />}
+        />
+        <Stack spacing={1.5}>
+          <QuantityStepper
+            label={t('booking.adultLabel', { minAge: config.adultMinAge })}
+            caption={t('booking.perPersonAllDays', {
+              price: formatCurrency(config.allDaysAdultPrice, config.currency),
+            })}
+            value={selection.allDaysAdults}
+            onChange={(allDaysAdults) => setSelection((s) => ({ ...s, allDaysAdults }))}
+          />
+          <QuantityStepper
+            label={t('booking.childLabel', {
+              minAge: config.childMinAge,
+              maxAge: config.adultMinAge - 1,
+            })}
+            caption={t('booking.perPersonAllDays', {
+              price: formatCurrency(config.allDaysChildPrice, config.currency),
+            })}
+            value={selection.allDaysChildren}
+            onChange={(allDaysChildren) =>
+              setSelection((s) => ({ ...s, allDaysChildren }))
+            }
+          />
+          <QuantityStepper
+            label={t('booking.infantLabel', { minAge: config.childMinAge })}
+            caption={t('booking.freeLabel')}
+            value={selection.allDaysInfants}
+            onChange={(allDaysInfants) => setSelection((s) => ({ ...s, allDaysInfants }))}
+          />
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+
+  const perDayCard = (
+    <Card>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <SectionHeader
+          title={t('booking.stepPerDay')}
+          subtitle={t('booking.stepPerDayDesc', {
+            adults: config.familyPassAdults,
+            children: config.familyPassChildren,
+            price: formatCurrency(config.familyPassPrice, config.currency),
+          })}
+          icon={<CalendarMonthIcon color="primary" />}
+        />
+        <Stack spacing={1.5}>
+          {activeDays.map((day) => (
+            <DaySelectionCard
+              key={day.id}
+              day={day}
+              config={config}
+              selection={getDaySelection(day.id)}
+              onChange={(next) => updateDaySelection(day.id, next)}
+            />
+          ))}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+
+  const dandiyaCard = (
+    <Card>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <SectionHeader
+          title={t('booking.stepDandiya')}
+          subtitle={t('booking.stepDandiyaDesc')}
+          icon={<SportsKabaddiIcon color="primary" />}
+        />
+        <QuantityStepper
+          label={t('booking.dandiyaLabel')}
+          caption={t('booking.perPair', {
+            price: formatCurrency(config.dandiyaStickPrice, config.currency),
+          })}
+          value={selection.dandiyaPairs}
+          onChange={(dandiyaPairs) => setSelection((s) => ({ ...s, dandiyaPairs }))}
+        />
+      </CardContent>
+    </Card>
+  );
+
+  const payerCard = (
+    <Card>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <SectionHeader
+          title={t('booking.stepPayer')}
+          subtitle={t('booking.stepPayerDesc', { minAge: config.payerMinAge })}
+          icon={<CreditCardIcon color="primary" />}
+        />
+
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              required
+              fullWidth
+              label={t('booking.fullName')}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              required
+              fullWidth
+              type="number"
+              label={t('booking.age')}
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+              slotProps={{ htmlInput: { min: 1, max: 120 } }}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              required
+              fullWidth
+              type="email"
+              label={t('booking.email')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <TextField
+              required
+              fullWidth
+              type="tel"
+              label={t('booking.phone')}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              label={t('booking.notes')}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </Grid>
+        </Grid>
+
+        <Box sx={{ mt: 3 }}>
+          <FormControl component="fieldset">
+            <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+              {t('booking.paymentMethod')}
+            </Typography>
+            <RadioGroup
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+            >
+              <FormControlLabel
+                value="CARD_SIMULATED"
+                control={<Radio />}
+                label={t('booking.paymentCard')}
+              />
+              <FormControlLabel
+                value="UPI_SIMULATED"
+                control={<Radio />}
+                label={t('booking.paymentUpi')}
+              />
+              <FormControlLabel
+                value="COUNTER_RESERVED"
+                control={<Radio />}
+                label={t('booking.paymentCounter')}
+              />
+            </RadioGroup>
+          </FormControl>
+
+          <Alert severity="info" sx={{ mt: 1.5 }}>
+            {t('booking.simulatedNotice')}
+          </Alert>
+        </Box>
+      </CardContent>
+    </Card>
+  );
+
+  const summaryCard = (
+    <Card sx={{ borderColor: 'primary.main', borderWidth: 2 }}>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mb: 2,
+          }}
+        >
+          <Typography variant="h6">{t('booking.summaryTitle')}</Typography>
+          <Button
+            size="small"
+            color="inherit"
+            startIcon={<RestartAltIcon />}
+            onClick={handleReset}
+          >
+            {t('booking.clearAll')}
+          </Button>
+        </Box>
+
+        <PriceBreakdownList pricing={pricing} config={config} />
+
+        {errorMessages.length > 0 && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            <Stack spacing={0.5}>
+              {errorMessages.map((msg, idx) => (
+                <Typography key={idx} variant="body2">
+                  {msg}
+                </Typography>
+              ))}
+            </Stack>
+          </Alert>
+        )}
+
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          fullWidth
+          disabled={submitting}
+          sx={{ mt: 2.5, py: 1.5, fontSize: '1rem' }}
+        >
+          {submitting
+            ? t('booking.processing')
+            : t('booking.proceedToPay', {
+                total: formatCurrency(pricing.totalAmount, pricing.currency),
+              })}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+
+  const selectedDays = activeDays.filter((d) => selectedDayIds.includes(d.id));
+
+  const step1PassTypeContent = (
+    <Stack spacing={2.5}>
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        color="primary"
+        value={passMode}
+        onChange={(_, next) => {
+          if (next) handlePassModeChange(next);
+        }}
+      >
+        <ToggleButton value="ALL_DAYS" sx={{ gap: 1, py: 1.5, flexDirection: { xs: 'column', sm: 'row' } }}>
+          <AllInclusiveIcon />
+          <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
+            <Typography variant="subtitle2" fontWeight={700}>
+              {t('booking.stepAllDays')}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block">
+              Full festival access across all nights
+            </Typography>
+          </Box>
+        </ToggleButton>
+        <ToggleButton value="SPECIFIC_DAYS" sx={{ gap: 1, py: 1.5, flexDirection: { xs: 'column', sm: 'row' } }}>
+          <CalendarMonthIcon />
+          <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
+            <Typography variant="subtitle2" fontWeight={700}>
+              {t('booking.stepPerDay')}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block">
+              Pick individual festival nights
+            </Typography>
+          </Box>
+        </ToggleButton>
+      </ToggleButtonGroup>
+
+      {passMode === 'SPECIFIC_DAYS' && (
+        <Box>
+          <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+            Select Which Days You Will Attend
+          </Typography>
+          <Grid container spacing={1.5}>
+            {activeDays.map((day) => {
+              const checked = selectedDayIds.includes(day.id);
+              return (
+                <Grid key={day.id} size={{ xs: 12, sm: 6 }}>
+                  <Card
+                    variant="outlined"
+                    onClick={() => toggleSelectedDay(day.id)}
+                    sx={{
+                      cursor: 'pointer',
+                      borderColor: checked ? 'primary.main' : 'divider',
+                      bgcolor: checked ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                    }}
+                  >
+                    <CardContent
+                      sx={{
+                        p: 1.5,
+                        '&:last-child': { pb: 1.5 },
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1,
+                      }}
+                    >
+                      <Checkbox checked={checked} color="primary" sx={{ p: 0.5 }} />
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="subtitle2" fontWeight={700}>
+                          {day.label}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {day.date}
+                        </Typography>
+                      </Box>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </Box>
+      )}
+    </Stack>
+  );
+
+  const step2TicketsContent = (
+    <Stack spacing={2.5}>
+      {passMode === 'ALL_DAYS' ? (
+        allDaysCard
+      ) : selectedDays.length === 0 ? (
+        <Alert severity="info">
+          Select one or more festival days in Step 1 first.
+        </Alert>
+      ) : (
+        <Stack spacing={1.5}>
+          <SectionHeader
+            title="Per-Day Category Selection"
+            subtitle={t('booking.stepPerDayDesc', {
+              adults: config.familyPassAdults,
+              children: config.familyPassChildren,
+              price: formatCurrency(config.familyPassPrice, config.currency),
+            })}
+            icon={<CalendarMonthIcon color="primary" />}
+          />
+          {selectedDays.map((day) => (
+            <DaySelectionCard
+              key={day.id}
+              day={day}
+              config={config}
+              selection={getDaySelection(day.id)}
+              onChange={(next) => updateDaySelection(day.id, next)}
+            />
+          ))}
+        </Stack>
+      )}
+      {dandiyaCard}
+    </Stack>
+  );
+
+  const step3PaymentContent = (
+    <Stack spacing={2.5}>
+      {payerCard}
+      {isMobile && summaryCard}
+    </Stack>
+  );
+
+  const step1Summary =
+    passMode === 'ALL_DAYS'
+      ? 'All Days'
+      : selectedDays.length > 0
+        ? `${selectedDays.length} day${selectedDays.length > 1 ? 's' : ''} selected`
+        : 'Choose days';
+
+  const step2Summary =
+    totalSelectedPasses > 0
+      ? `${totalSelectedPasses} ticket${totalSelectedPasses > 1 ? 's' : ''}${selection.dandiyaPairs > 0 ? ` + ${selection.dandiyaPairs} dandiya` : ''}`
+      : 'Select counts';
+
+  if (isMobile) {
+    return (
+      <Box component="form" onSubmit={handleSubmit} noValidate>
+        <Stack spacing={2.5}>
+          <Card variant="outlined">
+            <Tabs
+              value={activeStep}
+              onChange={(_, next) => goToStep(next)}
+              variant="fullWidth"
+              indicatorColor="primary"
+              textColor="primary"
+            >
+              <Tab
+                label="1. Pass & Days"
+                icon={activeStep > 0 ? <CheckCircleIcon fontSize="small" color="success" /> : undefined}
+                iconPosition="end"
+                sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
+              />
+              <Tab
+                label="2. Tickets"
+                icon={activeStep > 1 && totalSelectedPasses > 0 ? <CheckCircleIcon fontSize="small" color="success" /> : undefined}
+                iconPosition="end"
+                sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
+              />
+              <Tab
+                label="3. Pay"
+                sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
+              />
+            </Tabs>
+          </Card>
+
+          {activeStep === 0 && (
+            <Card>
+              <CardContent sx={{ p: 2 }}>{step1PassTypeContent}</CardContent>
+            </Card>
+          )}
+          {activeStep === 1 && step2TicketsContent}
+          {activeStep === 2 && step3PaymentContent}
+
+          {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
+
+          <Card variant="outlined" sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>
+            <CardContent
+              sx={{
+                p: 1.5,
+                '&:last-child': { pb: 1.5 },
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+              }}
+            >
+              <Box>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Total
+                </Typography>
+                <Typography variant="subtitle1" fontWeight={800} color="primary.main">
+                  {formatCurrency(pricing.totalAmount, pricing.currency)}
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1}>
+                {activeStep > 0 && (
+                  <Button
+                    variant="outlined"
+                    size="medium"
+                    startIcon={<ArrowBackIcon />}
+                    onClick={() => goToStep(activeStep - 1)}
+                  >
+                    Back
+                  </Button>
+                )}
+                {activeStep < 2 && (
+                  <Button
+                    variant="contained"
+                    size="medium"
+                    endIcon={<ArrowForwardIcon />}
+                    onClick={() => goToStep(activeStep + 1)}
+                  >
+                    Next
+                  </Button>
+                )}
+              </Stack>
+            </CardContent>
+          </Card>
+        </Stack>
+      </Box>
+    );
+  }
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} noValidate>
+      <Grid container spacing={3} alignItems="flex-start">
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Stack spacing={2}>
+            <Accordion expanded={activeStep === 0} onChange={() => goToStep(0)}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
+                  <Typography variant="h6" fontWeight={700}>
+                    Step 1: Pass Type & Days
+                  </Typography>
+                  <Chip size="small" color={activeStep > 0 ? 'success' : 'default'} label={step1Summary} />
+                </Box>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Stack spacing={2}>
+                  {step1PassTypeContent}
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button
+                      variant="contained"
+                      endIcon={<ArrowForwardIcon />}
+                      onClick={() => goToStep(1)}
+                    >
+                      Continue to Tickets
+                    </Button>
+                  </Box>
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
+
+            <Accordion expanded={activeStep === 1} onChange={() => goToStep(1)}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
+                  <Typography variant="h6" fontWeight={700}>
+                    Step 2: Category-Wise Ticket Counts & Dandiya
+                  </Typography>
+                  <Chip size="small" color={totalSelectedPasses > 0 ? 'primary' : 'default'} label={step2Summary} />
+                </Box>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Stack spacing={2}>
+                  {step2TicketsContent}
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(0)}>
+                      Back
+                    </Button>
+                    <Button
+                      variant="contained"
+                      endIcon={<ArrowForwardIcon />}
+                      onClick={() => goToStep(2)}
+                    >
+                      Continue to Payment
+                    </Button>
+                  </Box>
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
+
+            <Accordion expanded={activeStep === 2} onChange={() => goToStep(2)}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
+                  <Typography variant="h6" fontWeight={700}>
+                    Step 3: Total Computation, Details & Payment Method
+                  </Typography>
+                  <Chip
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                    label={formatCurrency(pricing.totalAmount, pricing.currency)}
+                  />
+                </Box>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Stack spacing={2}>
+                  {step3PaymentContent}
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-start' }}>
+                    <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(1)}>
+                      Back to Tickets
+                    </Button>
+                  </Box>
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
+
+            {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
+          </Stack>
+        </Grid>
+
+        {/* Sticky Live Summary Sidebar */}
+        <Grid size={{ xs: 12, lg: 4 }} sx={{ position: { lg: 'sticky' }, top: { lg: 88 } }}>
+          {summaryCard}
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}

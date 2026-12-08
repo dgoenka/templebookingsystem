@@ -1,0 +1,27 @@
+{
+  "name": "temple-garba-booking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Garba Festival Ticket Booking & Volunteer Door Check-In System",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@garba/shared",
+    "build:api": "npm run build --workspace=@garba/api",
+    "build:web": "npm run build --workspace=@garba/web",
+    "build:admin": "npm run build --workspace=@garba/admin",
+    "build": "npm run build:shared && npm run build:api && npm run build:web && npm run build:admin",
+    "dev:api": "npm run start:dev --workspace=@garba/api",
+    "dev:web": "npm run dev --workspace=@garba/web",
+    "dev:admin": "npm run dev --workspace=@garba/admin",
+    "test:shared": "npm run test --workspace=@garba/shared",
+    "test:api": "npm run test --workspace=@garba/api",
+    "docker:up": "docker-compose up --build -d",
+    "docker:down": "docker-compose down"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

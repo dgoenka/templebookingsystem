@@ -1,0 +1,113 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateBookingPrice } from './pricing-engine';
+import { validateBookingPayload } from '../validation/booking-validation';
+import type { FestivalPricingConfig } from '../models/festival.models';
+
+const DEFAULT_CONFIG: FestivalPricingConfig = {
+  id: 'default',
+  festivalName: 'Navratri Garba',
+  currency: 'USD',
+  adultMinAge: 12,
+  childMinAge: 5,
+  payerMinAge: 18,
+  dayPassAdultPrice: 15,
+  dayPassChildPrice: 8,
+  allDaysAdultPrice: 60,
+  allDaysChildPrice: 30,
+  familyPassPrice: 40,
+  familyPassAdults: 2,
+  familyPassChildren: 2,
+  dandiyaStickPrice: 5,
+  festivalDays: [
+    { id: 'day-1', date: '2026-10-15', label: 'Night 1', isActive: true },
+    { id: 'day-2', date: '2026-10-16', label: 'Night 2', isActive: true },
+    { id: 'day-3', date: '2026-10-17', label: 'Night 3', isActive: true },
+    { id: 'day-4', date: '2026-10-18', label: 'Night 4', isActive: true },
+    { id: 'day-5', date: '2026-10-19', label: 'Night 5', isActive: true },
+  ],
+};
+
+describe('calculateBookingPrice', () => {
+  it('bundles 2 adults + 2 children on a single day into a $40 Family Pass', () => {
+    const result = calculateBookingPrice(
+      {
+        allDaysAdults: 0,
+        allDaysChildren: 0,
+        allDaysInfants: 0,
+        daySelections: [{ dayId: 'day-1', adults: 2, children: 2, infants: 1 }],
+        dandiyaPairs: 2,
+      },
+      DEFAULT_CONFIG,
+    );
+
+    assert.equal(result.familyPassesApplied, 1);
+    assert.equal(result.familyPassSavings, 6);
+    assert.equal(result.totalAmount, 50); // 40 family pass + 10 dandiya + 0 infant
+  });
+
+  it('handles mixed all-days and single-day attendees accurately', () => {
+    const result = calculateBookingPrice(
+      {
+        allDaysAdults: 1,
+        allDaysChildren: 1,
+        allDaysInfants: 0,
+        daySelections: [{ dayId: 'day-2', adults: 3, children: 2, infants: 0 }],
+        dandiyaPairs: 1,
+      },
+      DEFAULT_CONFIG,
+    );
+
+    // 60 + 30 (all days) + 40 (1 family pass for 2A+2C) + 15 (remaining 1A) + 5 (dandiya) = 150
+    assert.equal(result.totalAmount, 150);
+    assert.equal(result.familyPassesApplied, 1);
+  });
+
+  it('flags suggestAllDaysUpgrade when individual adult days reach break-even', () => {
+    const result = calculateBookingPrice(
+      {
+        allDaysAdults: 0,
+        allDaysChildren: 0,
+        allDaysInfants: 0,
+        daySelections: [
+          { dayId: 'day-1', adults: 1, children: 0, infants: 0 },
+          { dayId: 'day-2', adults: 1, children: 0, infants: 0 },
+          { dayId: 'day-3', adults: 1, children: 0, infants: 0 },
+          { dayId: 'day-4', adults: 1, children: 0, infants: 0 },
+        ],
+        dandiyaPairs: 0,
+      },
+      DEFAULT_CONFIG,
+    );
+
+    assert.equal(result.suggestAllDaysUpgrade, true);
+    assert.equal(result.totalAmount, 60);
+  });
+});
+
+describe('validateBookingPayload', () => {
+  it('rejects payers under configurable payerMinAge', () => {
+    const issues = validateBookingPayload(
+      {
+        payer: {
+          fullName: 'Young User',
+          email: 'young@example.com',
+          phone: '555-0100',
+          age: 17,
+        },
+        selection: {
+          allDaysAdults: 1,
+          allDaysChildren: 0,
+          allDaysInfants: 0,
+          daySelections: [],
+          dandiyaPairs: 0,
+        },
+        paymentMethod: 'CARD_SIMULATED',
+      },
+      DEFAULT_CONFIG,
+    );
+
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].field, 'payer.age');
+  });
+});
