@@ -648,45 +648,57 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
           <Typography variant="subtitle2" fontWeight={700} gutterBottom>
             {t('booking.selectDaysHeading')}
           </Typography>
-          <Grid container spacing={1.5}>
+          <Stack spacing={1}>
             {activeDays.map((day) => {
               const checked = selectedDayIds.includes(day.id);
-              const dayAdultPrice = day.adultPrice ?? config.dayPassAdultPrice;
               return (
-                <Grid key={day.id} size={{ xs: 12, sm: 6 }}>
-                  <Card
-                    variant="outlined"
-                    onClick={() => toggleSelectedDay(day.id)}
+                <Card
+                  key={day.id}
+                  variant="outlined"
+                  onClick={() => toggleSelectedDay(day.id)}
+                  sx={{
+                    cursor: 'pointer',
+                    borderColor: checked ? 'primary.main' : 'divider',
+                    bgcolor: checked ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                  }}
+                >
+                  <CardContent
                     sx={{
-                      cursor: 'pointer',
-                      borderColor: checked ? 'primary.main' : 'divider',
-                      bgcolor: checked ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                      py: 1,
+                      px: 1.5,
+                      '&:last-child': { pb: 1 },
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
                     }}
                   >
-                    <CardContent
+                    <Checkbox checked={checked} color="primary" sx={{ p: 0.5 }} />
+                    <Box
                       sx={{
-                        p: 1.5,
-                        '&:last-child': { pb: 1.5 },
+                        minWidth: 0,
+                        flex: 1,
                         display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
+                        alignItems: 'baseline',
+                        justifyContent: 'space-between',
+                        gap: 1.5,
                       }}
                     >
-                      <Checkbox checked={checked} color="primary" sx={{ p: 0.5 }} />
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="subtitle2" fontWeight={700}>
-                          {day.label}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {day.date} · {formatCurrency(dayAdultPrice, config.currency)}
-                        </Typography>
-                      </Box>
-                    </CardContent>
-                  </Card>
-                </Grid>
+                      <Typography variant="subtitle2" fontWeight={700} noWrap>
+                        {day.label}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ flexShrink: 0 }}
+                      >
+                        {day.date}
+                      </Typography>
+                    </Box>
+                  </CardContent>
+                </Card>
               );
             })}
-          </Grid>
+          </Stack>
         </Box>
       )}
     </Stack>
