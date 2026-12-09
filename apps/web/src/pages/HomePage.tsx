@@ -215,6 +215,36 @@ export function HomePage() {
           const synopsis = ev.description ? buildSynopsis(ev.description) : null;
           const hasSavedProgress = hasMeaningfulBookingProgress(loadBookingProgress(ev.id));
 
+          const buyButton = (
+            <Button
+              component={RouterLink}
+              to={`/book/${ev.slug || ev.id}`}
+              variant="contained"
+              size="large"
+              startIcon={<ConfirmationNumberIcon />}
+              sx={{
+                bgcolor: '#FFD54F',
+                color: '#4A101E',
+                fontWeight: 800,
+                px: 3,
+                py: 1.25,
+                fontSize: { xs: '0.95rem', sm: '1rem' },
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                boxShadow: 3,
+                '&:hover': { bgcolor: '#FFE082' },
+              }}
+            >
+              {hasSavedProgress
+                ? isGarba
+                  ? 'Resume Garba Booking'
+                  : `Resume Booking — ${ev.festivalName}`
+                : isGarba
+                  ? 'Buy Garba Tickets'
+                  : `Buy Tickets — ${ev.festivalName}`}
+            </Button>
+          );
+
           return (
             <Card
               key={ev.id}
@@ -238,7 +268,7 @@ export function HomePage() {
                     image={ev.heroImageUrl}
                     alt={ev.festivalName}
                     sx={{
-                      height: { xs: 220, sm: 300, md: 340 },
+                      height: { xs: 250, sm: 300, md: 340 },
                       objectFit: 'cover',
                     }}
                   />
@@ -249,38 +279,43 @@ export function HomePage() {
                       background:
                         'linear-gradient(180deg, rgba(20,6,10,0.08) 0%, rgba(74,16,30,0.9) 100%)',
                       display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'flex-end',
+                      flexDirection: { xs: 'column', sm: 'row' },
+                      justifyContent: { xs: 'flex-end', sm: 'space-between' },
+                      alignItems: { xs: 'flex-start', sm: 'flex-end' },
+                      gap: 2,
                       p: { xs: 2.5, sm: 4 },
                       color: '#FFFFFF',
                     }}
                   >
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
-                      <Chip
-                        label={ev.tagline || t('hero.badge')}
-                        size="small"
-                        sx={{
-                          bgcolor: 'rgba(255, 213, 79, 0.92)',
-                          color: '#4A101E',
-                          fontWeight: 700,
-                        }}
-                      />
-                      {hasSavedProgress && (
+                    <Box sx={{ minWidth: 0 }}>
+                      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
                         <Chip
-                          label="Saved Progress"
+                          label={ev.tagline || t('hero.badge')}
                           size="small"
-                          sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
+                          sx={{
+                            bgcolor: 'rgba(255, 213, 79, 0.92)',
+                            color: '#4A101E',
+                            fontWeight: 700,
+                          }}
                         />
-                      )}
-                    </Stack>
-                    <Typography
-                      variant="h3"
-                      component="h2"
-                      fontWeight={800}
-                      sx={{ fontSize: { xs: '1.65rem', sm: '2.35rem' } }}
-                    >
-                      {ev.festivalName}
-                    </Typography>
+                        {hasSavedProgress && (
+                          <Chip
+                            label="Saved Progress"
+                            size="small"
+                            sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
+                          />
+                        )}
+                      </Stack>
+                      <Typography
+                        variant="h3"
+                        component="h2"
+                        fontWeight={800}
+                        sx={{ fontSize: { xs: '1.65rem', sm: '2.35rem' } }}
+                      >
+                        {ev.festivalName}
+                      </Typography>
+                    </Box>
+                    {buyButton}
                   </Box>
                 </Box>
               )}
@@ -288,80 +323,54 @@ export function HomePage() {
               <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
                 <Stack spacing={2.5}>
                   {!ev.heroImageUrl && (
-                    <Box>
-                      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
-                        {ev.tagline && <Chip label={ev.tagline} size="small" color="primary" />}
-                        {hasSavedProgress && (
-                          <Chip label="Saved Progress" size="small" color="info" variant="outlined" />
-                        )}
-                      </Stack>
-                      <Typography variant="h4" component="h2" fontWeight={800}>
-                        {ev.festivalName}
-                      </Typography>
-                    </Box>
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      alignItems={{ xs: 'flex-start', sm: 'center' }}
+                      justifyContent="space-between"
+                      spacing={2}
+                    >
+                      <Box>
+                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+                          {ev.tagline && <Chip label={ev.tagline} size="small" color="primary" />}
+                          {hasSavedProgress && (
+                            <Chip label="Saved Progress" size="small" color="info" variant="outlined" />
+                          )}
+                        </Stack>
+                        <Typography variant="h4" component="h2" fontWeight={800}>
+                          {ev.festivalName}
+                        </Typography>
+                      </Box>
+                      {buyButton}
+                    </Stack>
                   )}
 
-                  <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    alignItems={{ xs: 'stretch', sm: 'center' }}
-                    justifyContent="space-between"
-                    spacing={2}
-                  >
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Chip
+                      size="small"
+                      icon={<CalendarMonthIcon />}
+                      label={
+                        activeDays.length > 0
+                          ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
+                              activeDays.length > 1
+                                ? ` – ${activeDays[activeDays.length - 1].date}`
+                                : ''
+                            })`
+                          : 'Dates TBD'
+                      }
+                    />
+                    <Chip
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
+                    />
+                    {ev.addonLabel && (
                       <Chip
                         size="small"
-                        icon={<CalendarMonthIcon />}
-                        label={
-                          activeDays.length > 0
-                            ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
-                                activeDays.length > 1
-                                  ? ` – ${activeDays[activeDays.length - 1].date}`
-                                  : ''
-                              })`
-                            : 'Dates TBD'
-                        }
-                      />
-                      <Chip
-                        size="small"
-                        color="primary"
                         variant="outlined"
-                        label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
+                        label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
                       />
-                      {ev.addonLabel && (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
-                        />
-                      )}
-                    </Stack>
-
-                    <Button
-                      component={RouterLink}
-                      to={`/book/${ev.slug || ev.id}`}
-                      variant="contained"
-                      size="large"
-                      startIcon={<ConfirmationNumberIcon />}
-                      sx={{
-                        bgcolor: '#FFD54F',
-                        color: '#4A101E',
-                        fontWeight: 800,
-                        px: 3,
-                        py: 1.25,
-                        fontSize: '1rem',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0,
-                        '&:hover': { bgcolor: '#FFE082' },
-                      }}
-                    >
-                      {hasSavedProgress
-                        ? isGarba
-                          ? 'Resume Garba Booking'
-                          : `Resume Booking — ${ev.festivalName}`
-                        : isGarba
-                          ? 'Buy Garba Tickets'
-                          : `Buy Tickets — ${ev.festivalName}`}
-                    </Button>
+                    )}
                   </Stack>
 
                   {synopsis && (
