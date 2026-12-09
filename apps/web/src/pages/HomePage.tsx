@@ -245,6 +245,59 @@ export function HomePage() {
             </Button>
           );
 
+          const heroTitle = (
+            <Typography
+              variant="h3"
+              component="h2"
+              fontWeight={800}
+              sx={{
+                fontSize: { xs: '1.3rem', sm: '2.2rem' },
+                lineHeight: 1.2,
+              }}
+            >
+              {ev.festivalName}
+            </Typography>
+          );
+
+          const heroChips = (
+            <Stack
+              direction="row"
+              spacing={0.75}
+              alignItems="flex-start"
+              flexWrap="wrap"
+              useFlexGap
+              sx={{ minWidth: 0, flex: 1 }}
+            >
+              <Chip
+                label={shortBadge}
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.16)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  backdropFilter: 'blur(6px)',
+                  fontWeight: 600,
+                  fontSize: { xs: '0.72rem', sm: '0.78rem' },
+                  height: { xs: 24, sm: 26 },
+                  maxWidth: '100%',
+                  '& .MuiChip-label': {
+                    px: { xs: 1, sm: 1.25 },
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  },
+                }}
+              />
+              {hasSavedProgress && (
+                <Chip
+                  label="Saved Progress"
+                  size="small"
+                  sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
+                />
+              )}
+            </Stack>
+          );
+
           return (
             <Card
               key={ev.id}
@@ -286,65 +339,41 @@ export function HomePage() {
                       color: '#FFFFFF',
                     }}
                   >
-                    <Typography
-                      variant="h3"
-                      component="h2"
-                      fontWeight={800}
-                      sx={{
-                        fontSize: { xs: '1.3rem', sm: '2.2rem' },
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {ev.festivalName}
-                    </Typography>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'row',
-                        alignItems: 'flex-start',
-                        justifyContent: 'space-between',
-                        gap: 1.5,
-                        width: '100%',
-                      }}
-                    >
-                      <Stack
-                        direction="row"
-                        spacing={0.75}
-                        alignItems="flex-start"
-                        flexWrap="wrap"
-                        useFlexGap
-                        sx={{ minWidth: 0, flex: 1 }}
-                      >
-                        <Chip
-                          label={shortBadge}
-                          size="small"
+                    {isMobile ? (
+                      <>
+                        {heroTitle}
+                        <Box
                           sx={{
-                            bgcolor: 'rgba(255, 255, 255, 0.16)',
-                            color: '#FFFFFF',
-                            border: '1px solid rgba(255, 255, 255, 0.3)',
-                            backdropFilter: 'blur(6px)',
-                            fontWeight: 600,
-                            fontSize: { xs: '0.72rem', sm: '0.78rem' },
-                            height: { xs: 24, sm: 26 },
-                            maxWidth: '100%',
-                            '& .MuiChip-label': {
-                              px: { xs: 1, sm: 1.25 },
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            },
+                            display: 'flex',
+                            flexDirection: 'row',
+                            alignItems: 'flex-start',
+                            justifyContent: 'space-between',
+                            gap: 1.5,
+                            width: '100%',
                           }}
-                        />
-                        {hasSavedProgress && (
-                          <Chip
-                            label="Saved Progress"
-                            size="small"
-                            sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
-                          />
-                        )}
-                      </Stack>
-                      {buyButton}
-                    </Box>
+                        >
+                          {heroChips}
+                          {buyButton}
+                        </Box>
+                      </>
+                    ) : (
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexDirection: 'row',
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          gap: 2,
+                          width: '100%',
+                        }}
+                      >
+                        <Stack spacing={1.25} sx={{ minWidth: 0, flex: 1 }}>
+                          {heroTitle}
+                          {heroChips}
+                        </Stack>
+                        {buyButton}
+                      </Box>
+                    )}
                   </Box>
                 </Box>
               )}
