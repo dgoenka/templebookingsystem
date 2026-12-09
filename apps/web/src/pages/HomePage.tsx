@@ -455,34 +455,32 @@ export function HomePage() {
 
         const bodyContent = readMoreEvent ? (
           <Stack spacing={2}>
+            {modalGallery.length > 0 && (
+              <Stack spacing={1.5} alignItems="center">
+                {modalGallery.map((imgUrl, gIdx) => (
+                  <Box
+                    key={`${imgUrl}-${gIdx}`}
+                    component="img"
+                    src={imgUrl}
+                    alt={`${readMoreEvent.festivalName} highlight ${gIdx + 1}`}
+                    sx={{
+                      width: '100%',
+                      maxWidth: 380,
+                      height: 200,
+                      objectFit: 'cover',
+                      borderRadius: 2.5,
+                      display: 'block',
+                      mx: 'auto',
+                    }}
+                  />
+                ))}
+              </Stack>
+            )}
             {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
               <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
                 {para.trim()}
               </Typography>
             ))}
-            {modalGallery.length > 0 && (
-              <Grid container spacing={1.5}>
-                {modalGallery.map((imgUrl, gIdx) => (
-                  <Grid
-                    key={`${imgUrl}-${gIdx}`}
-                    size={{ xs: 12, sm: modalGallery.length === 1 ? 12 : 6 }}
-                  >
-                    <Box
-                      component="img"
-                      src={imgUrl}
-                      alt={`${readMoreEvent.festivalName} highlight ${gIdx + 1}`}
-                      sx={{
-                        width: '100%',
-                        height: 200,
-                        objectFit: 'cover',
-                        borderRadius: 2.5,
-                        display: 'block',
-                      }}
-                    />
-                  </Grid>
-                ))}
-              </Grid>
-            )}
           </Stack>
         ) : null;
 
