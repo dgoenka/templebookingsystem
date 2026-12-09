@@ -211,9 +211,6 @@ export function HomePage() {
 
         {events.map((ev, index) => {
           const activeDays = ev.festivalDays.filter((d) => d.isActive);
-          const gallery = (ev.galleryImageUrls ?? []).filter(
-            (url) => url && url !== ev.heroImageUrl,
-          );
           const isGarba = /garba|navratri/i.test(ev.festivalName);
           const synopsis = ev.description ? buildSynopsis(ev.description) : null;
           const hasSavedProgress = hasMeaningfulBookingProgress(loadBookingProgress(ev.id));
@@ -353,27 +350,6 @@ export function HomePage() {
                     </Typography>
                   )}
 
-                  {gallery.length > 0 && (
-                    <Grid container spacing={2}>
-                      {gallery.map((imgUrl, gIdx) => (
-                        <Grid key={`${imgUrl}-${gIdx}`} size={{ xs: 12, sm: 6, md: 4 }}>
-                          <Box
-                            component="img"
-                            src={imgUrl}
-                            alt={`${ev.festivalName} highlight ${gIdx + 1}`}
-                            sx={{
-                              width: '100%',
-                              height: 170,
-                              objectFit: 'cover',
-                              borderRadius: 2.5,
-                              display: 'block',
-                            }}
-                          />
-                        </Grid>
-                      ))}
-                    </Grid>
-                  )}
-
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                     <Button
                       component={RouterLink}
@@ -471,13 +447,42 @@ export function HomePage() {
           </Box>
         ) : null;
 
+        const modalGallery = readMoreEvent
+          ? (readMoreEvent.galleryImageUrls ?? []).filter(
+              (url) => url && url !== readMoreEvent.heroImageUrl,
+            )
+          : [];
+
         const bodyContent = readMoreEvent ? (
-          <Stack spacing={1.5}>
+          <Stack spacing={2}>
             {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
               <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
                 {para.trim()}
               </Typography>
             ))}
+            {modalGallery.length > 0 && (
+              <Grid container spacing={1.5}>
+                {modalGallery.map((imgUrl, gIdx) => (
+                  <Grid
+                    key={`${imgUrl}-${gIdx}`}
+                    size={{ xs: 12, sm: modalGallery.length === 1 ? 12 : 6 }}
+                  >
+                    <Box
+                      component="img"
+                      src={imgUrl}
+                      alt={`${readMoreEvent.festivalName} highlight ${gIdx + 1}`}
+                      sx={{
+                        width: '100%',
+                        height: 200,
+                        objectFit: 'cover',
+                        borderRadius: 2.5,
+                        display: 'block',
+                      }}
+                    />
+                  </Grid>
+                ))}
+              </Grid>
+            )}
           </Stack>
         ) : null;
 
