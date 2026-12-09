@@ -25,6 +25,12 @@ export const enTranslations = {
     noEvents: 'No published events available',
     loadError: 'Failed to load events',
     bookingNotFound: 'Booking not found',
+    scanQr: 'Scan',
+    scanTitle: 'Scan Booking QR Code',
+    scanHint: 'Point the camera at your confirmation QR code.',
+    cameraUnavailable: 'Camera access is unavailable in this browser context.',
+    cameraDenied: 'Unable to access camera. Please allow camera permissions.',
+    cancel: 'Cancel',
   },
   hero: {
     badge: 'Online Festival Passes',

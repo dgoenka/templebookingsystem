@@ -26,11 +26,13 @@ import {
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import CloseIcon from '@mui/icons-material/Close';
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import SearchIcon from '@mui/icons-material/Search';
 import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { QrScannerDialog } from '../components/molecules/QrScannerDialog';
 import { ConfirmationReceipt } from '../components/organisms/ConfirmationReceipt';
 import { apiClient } from '../services/api';
 import { hasMeaningfulBookingProgress, loadBookingProgress } from '../utils/bookingProgress';
@@ -67,6 +69,7 @@ export function HomePage() {
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
   const [lookupCode, setLookupCode] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [readMoreEvent, setReadMoreEvent] = useState<FestivalPricingConfig | null>(null);
   const [readMoreOpen, setReadMoreOpen] = useState(false);
 
@@ -96,16 +99,20 @@ export function HomePage() {
     };
   }, []);
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lookupCode.trim()) return;
+  const performLookup = async (code: string) => {
+    if (!code.trim()) return;
     setLookupError(null);
     try {
-      const record = await apiClient.getBookingByCode(lookupCode);
+      const record = await apiClient.getBookingByCode(code);
       setConfirmedBooking(record);
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : t('home.bookingNotFound'));
     }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performLookup(lookupCode);
   };
 
   if (loading) {
@@ -188,11 +195,33 @@ export function HomePage() {
                   color: '#4A101E',
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
-                  px: 2.5,
+                  px: { xs: 2, sm: 2.5 },
+                  flexShrink: 0,
                   '&:hover': { bgcolor: '#FFE082' },
                 }}
               >
                 {t('confirmation.lookupButton')}
+              </Button>
+              <Button
+                type="button"
+                variant="outlined"
+                size="medium"
+                startIcon={<QrCodeScannerIcon />}
+                onClick={() => setScannerOpen(true)}
+                sx={{
+                  borderColor: 'rgba(255, 255, 255, 0.5)',
+                  color: '#FFFFFF',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  px: { xs: 1.75, sm: 2.25 },
+                  flexShrink: 0,
+                  '&:hover': {
+                    borderColor: '#FFFFFF',
+                    bgcolor: 'rgba(255, 255, 255, 0.12)',
+                  },
+                }}
+              >
+                {t('home.scanQr')}
               </Button>
             </Stack>
             {lookupError && (
@@ -657,6 +686,15 @@ export function HomePage() {
           </Dialog>
         );
       })()}
+      <QrScannerDialog
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={(code) => {
+          setLookupCode(code);
+          setScannerOpen(false);
+          void performLookup(code);
+        }}
+      />
     </Stack>
   );
 }

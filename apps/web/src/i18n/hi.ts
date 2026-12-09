@@ -25,6 +25,12 @@ export const hiTranslations = {
     noEvents: 'कोई प्रकाशित कार्यक्रम उपलब्ध नहीं है',
     loadError: 'कार्यक्रम लोड करने में विफल',
     bookingNotFound: 'बुकिंग नहीं मिली',
+    scanQr: 'स्कैन',
+    scanTitle: 'बुकिंग QR कोड स्कैन करें',
+    scanHint: 'कैमरे को अपने कन्फ़र्मेशन QR कोड की ओर रखें।',
+    cameraUnavailable: 'इस ब्राउज़र में कैमरा उपलब्ध नहीं है।',
+    cameraDenied: 'कैमरा एक्सेस नहीं हो सका। कृपया कैमरा अनुमति दें।',
+    cancel: 'रद्द करें',
   },
   hero: {
     badge: 'ऑनलाइन उत्सव पास',

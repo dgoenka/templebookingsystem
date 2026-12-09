@@ -25,6 +25,12 @@ export const guTranslations = {
     noEvents: 'કોઈ પ્રકાશિત કાર્યક્રમો ઉપલબ્ધ નથી',
     loadError: 'કાર્યક્રમો લોડ કરવામાં નિષ્ફળ',
     bookingNotFound: 'બુકિંગ મળ્યું નથી',
+    scanQr: 'સ્કેન',
+    scanTitle: 'બુકિંગ QR કોડ સ્કેન કરો',
+    scanHint: 'તમારા કન્ફર્મેશન QR કોડ તરફ કેમેરા રાખો.',
+    cameraUnavailable: 'આ બ્રાઉઝરમાં કેમેરા ઉપલબ્ધ નથી.',
+    cameraDenied: 'કેમેરા ઍક્સેસ થઈ શક્યો નહીં. કૃપા કરીને કેમેરા પરવાનગી આપો.',
+    cancel: 'રદ કરો',
   },
   hero: {
     badge: 'ઓનલાઇન ફેસ્ટિવલ પાસ',
