@@ -69,6 +69,16 @@ export function HomePage() {
   const [lookupCode, setLookupCode] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [readMoreEvent, setReadMoreEvent] = useState<FestivalPricingConfig | null>(null);
+  const [readMoreOpen, setReadMoreOpen] = useState(false);
+
+  const openReadMore = (ev: FestivalPricingConfig) => {
+    setReadMoreEvent(ev);
+    setReadMoreOpen(true);
+  };
+
+  const closeReadMore = () => {
+    setReadMoreOpen(false);
+  };
 
   useEffect(() => {
     let active = true;
@@ -330,7 +340,7 @@ export function HomePage() {
                         component="button"
                         type="button"
                         underline="hover"
-                        onClick={() => setReadMoreEvent(ev)}
+                        onClick={() => openReadMore(ev)}
                         sx={{
                           fontWeight: 700,
                           color: 'primary.main',
@@ -399,8 +409,6 @@ export function HomePage() {
 
       {/* Read More: Bottom Drawer on mobile, fixed-size scrollable Dialog on desktop */}
       {(() => {
-        if (!readMoreEvent) return null;
-
         const scrollableStyles = {
           overflowY: 'scroll' as const,
           scrollbarGutter: 'stable',
@@ -421,39 +429,49 @@ export function HomePage() {
           },
         };
 
-        const headerContent = (
+        const headerContent = readMoreEvent ? (
           <Box
             sx={{
               display: 'flex',
               alignItems: 'flex-start',
               justifyContent: 'space-between',
-              gap: 1,
+              gap: 1.5,
             }}
           >
-            <Box>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
               {readMoreEvent.tagline && (
                 <Chip
                   label={readMoreEvent.tagline}
                   size="small"
                   color="primary"
-                  sx={{ mb: 0.75 }}
+                  sx={{
+                    mb: 0.75,
+                    height: 'auto',
+                    maxWidth: '100%',
+                    py: 0.35,
+                    '& .MuiChip-label': {
+                      whiteSpace: 'normal',
+                      lineHeight: 1.3,
+                    },
+                  }}
                 />
               )}
-              <Typography variant="h6" fontWeight={800}>
+              <Typography variant="h6" fontWeight={800} sx={{ lineHeight: 1.25 }}>
                 {readMoreEvent.festivalName}
               </Typography>
             </Box>
             <IconButton
               aria-label="Close"
-              onClick={() => setReadMoreEvent(null)}
+              onClick={closeReadMore}
               size="small"
+              sx={{ flexShrink: 0 }}
             >
               <CloseIcon />
             </IconButton>
           </Box>
-        );
+        ) : null;
 
-        const bodyContent = (
+        const bodyContent = readMoreEvent ? (
           <Stack spacing={1.5}>
             {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
               <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
@@ -461,34 +479,47 @@ export function HomePage() {
               </Typography>
             ))}
           </Stack>
-        );
+        ) : null;
 
-        const actionsContent = (
+        const actionsContent = readMoreEvent ? (
           <>
-            <Button onClick={() => setReadMoreEvent(null)}>Close</Button>
+            <Button onClick={closeReadMore}>Close</Button>
             <Button
               component={RouterLink}
               to={`/book/${readMoreEvent.slug || readMoreEvent.id}`}
               variant="contained"
               startIcon={<ConfirmationNumberIcon />}
-              onClick={() => setReadMoreEvent(null)}
+              onClick={closeReadMore}
             >
               Buy Tickets
             </Button>
           </>
-        );
+        ) : null;
 
         if (isMobile) {
           return (
             <Drawer
               anchor="bottom"
-              open
-              onClose={() => setReadMoreEvent(null)}
+              open={readMoreOpen}
+              onClose={closeReadMore}
+              transitionDuration={{ enter: 340, exit: 250 }}
+              SlideProps={{
+                easing: {
+                  enter: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  exit: 'cubic-bezier(0.4, 0, 0.2, 1)',
+                },
+                onExited: () => setReadMoreEvent(null),
+              }}
               slotProps={{
+                backdrop: {
+                  sx: {
+                    transition: 'opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) !important',
+                  },
+                },
                 paper: {
                   sx: {
-                    borderTopLeftRadius: 16,
-                    borderTopRightRadius: 16,
+                    borderTopLeftRadius: 20,
+                    borderTopRightRadius: 20,
                     maxHeight: '85vh',
                     display: 'flex',
                     flexDirection: 'column',
@@ -537,8 +568,12 @@ export function HomePage() {
 
         return (
           <Dialog
-            open
-            onClose={() => setReadMoreEvent(null)}
+            open={readMoreOpen}
+            onClose={closeReadMore}
+            transitionDuration={{ enter: 280, exit: 200 }}
+            TransitionProps={{
+              onExited: () => setReadMoreEvent(null),
+            }}
             maxWidth="sm"
             fullWidth
           >
