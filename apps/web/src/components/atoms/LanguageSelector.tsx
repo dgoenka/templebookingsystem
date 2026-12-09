@@ -1,4 +1,12 @@
-import { FormControl, InputLabel, MenuItem, Select, type SelectChangeEvent } from '@mui/material';
+import {
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Select,
+  useMediaQuery,
+  useTheme,
+  type SelectChangeEvent,
+} from '@mui/material';
 import LanguageIcon from '@mui/icons-material/Language';
 import { SUPPORTED_LOCALES } from '@garba/shared';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +16,8 @@ import { useTranslation } from 'react-i18next';
  */
 export function LanguageSelector() {
   const { i18n, t } = useTranslation();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
   const handleChange = (event: SelectChangeEvent<string>) => {
     void i18n.changeLanguage(event.target.value);
@@ -15,17 +25,17 @@ export function LanguageSelector() {
 
   return (
     <FormControl size="small" sx={{ minWidth: { xs: 84, sm: 165 } }}>
-      <InputLabel
-        id="language-selector-label"
-        sx={{ color: 'inherit', display: { xs: 'none', sm: 'block' } }}
-      >
-        {t('app.languageLabel')}
-      </InputLabel>
+      {!isMobile && (
+        <InputLabel id="language-selector-label" sx={{ color: 'inherit' }}>
+          {t('app.languageLabel')}
+        </InputLabel>
+      )}
       <Select
-        labelId="language-selector-label"
+        labelId={isMobile ? undefined : 'language-selector-label'}
         id="language-selector"
         value={i18n.language}
-        label={t('app.languageLabel')}
+        label={isMobile ? undefined : t('app.languageLabel')}
+        inputProps={{ 'aria-label': t('app.languageLabel') }}
         onChange={handleChange}
         renderValue={(value) => {
           const loc = SUPPORTED_LOCALES.find((l) => l.code === value);

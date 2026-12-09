@@ -417,8 +417,8 @@ export function HomePage() {
                 </Box>
               )}
 
-              <CardContent sx={{ p: { xs: 1.75, sm: 4 } }}>
-                <Stack spacing={{ xs: 1.25, sm: 2.5 }}>
+              <CardContent sx={{ p: { xs: 1.75, sm: 3.5 } }}>
+                <Stack spacing={{ xs: 0.75, sm: 1.5 }}>
                   {!ev.heroImageUrl && (
                     <Stack
                       direction={{ xs: 'column', sm: 'row' }}
