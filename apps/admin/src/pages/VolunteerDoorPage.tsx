@@ -85,9 +85,6 @@ export function VolunteerDoorPage() {
         <Typography variant="h4" component="h1">
           Gate Check-In & Door List
         </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Search paid passes, verify guest details, and check attendees in at the gate.
-        </Typography>
       </Box>
 
       {error && <Alert severity="error">{error}</Alert>}
