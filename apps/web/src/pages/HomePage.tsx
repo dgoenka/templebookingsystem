@@ -31,7 +31,6 @@ import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
-import { formatCurrency } from '../components/atoms/PriceTag';
 import { ConfirmationReceipt } from '../components/organisms/ConfirmationReceipt';
 import { apiClient } from '../services/api';
 import { hasMeaningfulBookingProgress, loadBookingProgress } from '../utils/bookingProgress';
@@ -365,19 +364,6 @@ export function HomePage() {
                           : 'Dates TBD'
                       }
                     />
-                    <Chip
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
-                    />
-                    {ev.addonLabel && (
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
-                      />
-                    )}
                   </Stack>
 
                   {synopsis && (
