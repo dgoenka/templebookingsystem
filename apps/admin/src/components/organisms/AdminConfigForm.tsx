@@ -76,6 +76,8 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
     () => (config.defaultLocale ?? 'en') as SupportedLocale,
   );
 
+  const defaultLocale = (form.defaultLocale ?? 'en') as SupportedLocale;
+  const isDefaultLocale = activeLocale === defaultLocale;
   const activeTranslation: LocalizedEventContent = form.translations?.[activeLocale] ?? {};
 
   const updateTranslation = (patch: Partial<LocalizedEventContent>) => {
@@ -249,18 +251,80 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
 
         <Card>
           <CardContent sx={{ p: 3 }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              justifyContent="space-between"
+              alignItems={{ xs: 'stretch', sm: 'center' }}
+              spacing={2}
+              mb={2}
+            >
+              <Box>
+                <Typography variant="h6">Event Details &amp; Multilingual Content</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Define event copy per language. Blank fields fall back to the Default Fallback Language.
+                </Typography>
+              </Box>
+              <FormControl size="small" sx={{ minWidth: 210 }}>
+                <InputLabel>Default Fallback Language</InputLabel>
+                <Select
+                  label="Default Fallback Language"
+                  value={defaultLocale}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      defaultLocale: e.target.value as SupportedLocale,
+                    }))
+                  }
+                >
+                  {SUPPORTED_LOCALES.map((loc) => (
+                    <MenuItem key={loc.code} value={loc.code}>
+                      {loc.nativeName} ({loc.englishName})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Stack>
+
+            <Tabs
+              value={activeLocale}
+              onChange={(_, val) => setActiveLocale(val as SupportedLocale)}
+              variant="scrollable"
+              scrollButtons="auto"
+              sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}
+            >
+              {SUPPORTED_LOCALES.map((loc) => (
+                <Tab key={loc.code} value={loc.code} label={`${loc.nativeName} (${loc.code.toUpperCase()})`} />
+              ))}
+            </Tabs>
+
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
-                  label="Event Name"
-                  value={form.festivalName}
+                  label={`Event Name (${activeLocale.toUpperCase()})`}
+                  placeholder={isDefaultLocale ? undefined : form.festivalName}
+                  value={
+                    isDefaultLocale
+                      ? (activeTranslation.festivalName ?? form.festivalName)
+                      : (activeTranslation.festivalName ?? '')
+                  }
                   onChange={(e) => {
                     const nextName = e.target.value;
                     setForm((p) => ({
                       ...p,
-                      festivalName: nextName,
-                      ...(slugAutoSync ? { slug: slugifyTitle(nextName) } : {}),
+                      ...(isDefaultLocale
+                        ? {
+                            festivalName: nextName,
+                            ...(slugAutoSync ? { slug: slugifyTitle(nextName) } : {}),
+                          }
+                        : {}),
+                      translations: {
+                        ...(p.translations ?? {}),
+                        [activeLocale]: {
+                          ...(p.translations?.[activeLocale] ?? {}),
+                          festivalName: nextName,
+                        },
+                      },
                     }));
                   }}
                 />
@@ -297,18 +361,57 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
-                  label="Tagline"
-                  value={form.tagline ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, tagline: e.target.value }))}
+                  label={`Tagline (${activeLocale.toUpperCase()})`}
+                  placeholder={isDefaultLocale ? undefined : (form.tagline ?? '')}
+                  value={
+                    isDefaultLocale
+                      ? (activeTranslation.tagline ?? form.tagline ?? '')
+                      : (activeTranslation.tagline ?? '')
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setForm((p) => ({
+                      ...p,
+                      ...(isDefaultLocale ? { tagline: val } : {}),
+                      translations: {
+                        ...(p.translations ?? {}),
+                        [activeLocale]: {
+                          ...(p.translations?.[activeLocale] ?? {}),
+                          tagline: val,
+                        },
+                      },
+                    }));
+                  }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
-                  label="Short Card Badge"
-                  placeholder="e.g., 9 Nights of Garba"
-                  value={form.shortTagline ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, shortTagline: e.target.value }))}
+                  label={`Short Card Badge (${activeLocale.toUpperCase()})`}
+                  placeholder={
+                    isDefaultLocale
+                      ? 'e.g., 9 Nights of Garba'
+                      : (form.shortTagline || 'e.g., 9 Nights of Garba')
+                  }
+                  value={
+                    isDefaultLocale
+                      ? (activeTranslation.shortTagline ?? form.shortTagline ?? '')
+                      : (activeTranslation.shortTagline ?? '')
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setForm((p) => ({
+                      ...p,
+                      ...(isDefaultLocale ? { shortTagline: val } : {}),
+                      translations: {
+                        ...(p.translations ?? {}),
+                        [activeLocale]: {
+                          ...(p.translations?.[activeLocale] ?? {}),
+                          shortTagline: val,
+                        },
+                      },
+                    }));
+                  }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
@@ -328,9 +431,27 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   fullWidth
                   multiline
                   minRows={4}
-                  label="Event Description (shown on customer homepage)"
-                  value={form.description ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                  label={`Event Description (${activeLocale.toUpperCase()})`}
+                  placeholder={isDefaultLocale ? undefined : (form.description ?? '')}
+                  value={
+                    isDefaultLocale
+                      ? (activeTranslation.description ?? form.description ?? '')
+                      : (activeTranslation.description ?? '')
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setForm((p) => ({
+                      ...p,
+                      ...(isDefaultLocale ? { description: val } : {}),
+                      translations: {
+                        ...(p.translations ?? {}),
+                        [activeLocale]: {
+                          ...(p.translations?.[activeLocale] ?? {}),
+                          description: val,
+                        },
+                      },
+                    }));
+                  }}
                 />
               </Grid>
 
@@ -609,9 +730,25 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                     <TextField
                       fullWidth
                       size="small"
-                      label="Product Name"
-                      value={prod.name}
-                      onChange={(e) => updateProduct(idx, { name: e.target.value })}
+                      label={`Product Name (${activeLocale.toUpperCase()})`}
+                      placeholder={isDefaultLocale ? undefined : prod.name}
+                      value={
+                        isDefaultLocale
+                          ? (activeTranslation.productNames?.[prod.id] ?? prod.name)
+                          : (activeTranslation.productNames?.[prod.id] ?? '')
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (isDefaultLocale) {
+                          updateProduct(idx, { name: val });
+                        }
+                        updateTranslation({
+                          productNames: {
+                            ...(activeTranslation.productNames ?? {}),
+                            [prod.id]: val,
+                          },
+                        });
+                      }}
                     />
                   </Grid>
                   <Grid size={{ xs: 8, sm: 4 }}>
@@ -669,8 +806,25 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                     <TextField
                       fullWidth
                       size="small"
-                      value={day.label}
-                      onChange={(e) => updateDay(idx, { label: e.target.value })}
+                      label={`Night Label (${activeLocale.toUpperCase()})`}
+                      placeholder={isDefaultLocale ? undefined : day.label}
+                      value={
+                        isDefaultLocale
+                          ? (activeTranslation.dayLabels?.[day.id] ?? day.label)
+                          : (activeTranslation.dayLabels?.[day.id] ?? '')
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (isDefaultLocale) {
+                          updateDay(idx, { label: val });
+                        }
+                        updateTranslation({
+                          dayLabels: {
+                            ...(activeTranslation.dayLabels ?? {}),
+                            [day.id]: val,
+                          },
+                        });
+                      }}
                     />
                   </Grid>
                   <Grid size={{ xs: 8, sm: 2 }}>
@@ -695,163 +849,6 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   </Grid>
                 </Grid>
               ))}
-            </Stack>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent sx={{ p: 3 }}>
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              justifyContent="space-between"
-              alignItems={{ xs: 'stretch', sm: 'center' }}
-              spacing={2}
-              mb={2}
-            >
-              <Box>
-                <Typography variant="h6">Multilingual Content (Per Language)</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Define event copy per language. Blank fields fall back to the Default Fallback Language.
-                </Typography>
-              </Box>
-              <FormControl size="small" sx={{ minWidth: 210 }}>
-                <InputLabel>Default Fallback Language</InputLabel>
-                <Select
-                  label="Default Fallback Language"
-                  value={form.defaultLocale ?? 'en'}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      defaultLocale: e.target.value as SupportedLocale,
-                    }))
-                  }
-                >
-                  {SUPPORTED_LOCALES.map((loc) => (
-                    <MenuItem key={loc.code} value={loc.code}>
-                      {loc.nativeName} ({loc.englishName})
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Stack>
-
-            <Tabs
-              value={activeLocale}
-              onChange={(_, val) => setActiveLocale(val as SupportedLocale)}
-              variant="scrollable"
-              scrollButtons="auto"
-              sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}
-            >
-              {SUPPORTED_LOCALES.map((loc) => (
-                <Tab key={loc.code} value={loc.code} label={`${loc.nativeName} (${loc.code.toUpperCase()})`} />
-              ))}
-            </Tabs>
-
-            <Stack spacing={2}>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    size="small"
-                    label={`Event Name (${activeLocale.toUpperCase()})`}
-                    placeholder={form.festivalName}
-                    value={activeTranslation.festivalName ?? ''}
-                    onChange={(e) => updateTranslation({ festivalName: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    size="small"
-                    label={`Short Card Badge (${activeLocale.toUpperCase()})`}
-                    placeholder={form.shortTagline || 'e.g., 9 Nights of Garba'}
-                    value={activeTranslation.shortTagline ?? ''}
-                    onChange={(e) => updateTranslation({ shortTagline: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    size="small"
-                    label={`Tagline (${activeLocale.toUpperCase()})`}
-                    placeholder={form.tagline ?? ''}
-                    value={activeTranslation.tagline ?? ''}
-                    onChange={(e) => updateTranslation({ tagline: e.target.value })}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    minRows={3}
-                    size="small"
-                    label={`Description (${activeLocale.toUpperCase()})`}
-                    placeholder={form.description ?? ''}
-                    value={activeTranslation.description ?? ''}
-                    onChange={(e) => updateTranslation({ description: e.target.value })}
-                  />
-                </Grid>
-              </Grid>
-
-              {products.length > 0 && (
-                <>
-                  <Divider />
-                  <Typography variant="subtitle2" fontWeight={700}>
-                    Product Names ({activeLocale.toUpperCase()})
-                  </Typography>
-                  <Grid container spacing={1.5}>
-                    {products.map((prod) => (
-                      <Grid key={prod.id} size={{ xs: 12, sm: 6 }}>
-                        <TextField
-                          fullWidth
-                          size="small"
-                          label={prod.name}
-                          placeholder={prod.name}
-                          value={activeTranslation.productNames?.[prod.id] ?? ''}
-                          onChange={(e) =>
-                            updateTranslation({
-                              productNames: {
-                                ...(activeTranslation.productNames ?? {}),
-                                [prod.id]: e.target.value,
-                              },
-                            })
-                          }
-                        />
-                      </Grid>
-                    ))}
-                  </Grid>
-                </>
-              )}
-
-              {form.festivalDays.length > 0 && (
-                <>
-                  <Divider />
-                  <Typography variant="subtitle2" fontWeight={700}>
-                    Festival Night Labels ({activeLocale.toUpperCase()})
-                  </Typography>
-                  <Grid container spacing={1.5}>
-                    {form.festivalDays.map((day) => (
-                      <Grid key={day.id} size={{ xs: 12, sm: 6 }}>
-                        <TextField
-                          fullWidth
-                          size="small"
-                          label={`${day.date} — ${day.label}`}
-                          placeholder={day.label}
-                          value={activeTranslation.dayLabels?.[day.id] ?? ''}
-                          onChange={(e) =>
-                            updateTranslation({
-                              dayLabels: {
-                                ...(activeTranslation.dayLabels ?? {}),
-                                [day.id]: e.target.value,
-                              },
-                            })
-                          }
-                        />
-                      </Grid>
-                    ))}
-                  </Grid>
-                </>
-              )}
             </Stack>
           </CardContent>
         </Card>
