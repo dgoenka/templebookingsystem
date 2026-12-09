@@ -12,6 +12,7 @@ import {
   FormControl,
   FormControlLabel,
   Grid2 as Grid,
+  IconButton,
   InputAdornment,
   InputLabel,
   MenuItem,
@@ -28,11 +29,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HowToRegIcon from '@mui/icons-material/HowToReg';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import PaymentsIcon from '@mui/icons-material/Payments';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
+import RemoveIcon from '@mui/icons-material/Remove';
 import SearchIcon from '@mui/icons-material/Search';
 import {
   getEventProducts,
@@ -142,10 +145,20 @@ export function VolunteerDoorBoard({
 
   const handleConfirmDelivery = async () => {
     if (!deliveryTarget || !onToggleDistribute) return;
-    const clamped = Math.max(0, Math.min(deliveryTarget.orderedQty, Math.floor(deliveryQty)));
+    const remaining = Math.max(0, deliveryTarget.orderedQty - deliveryTarget.currentDeliveredQty);
+    if (remaining <= 0) {
+      setDeliveryTarget(null);
+      return;
+    }
+    const toDeliverNow = Math.max(1, Math.min(remaining, Math.floor(deliveryQty)));
+    const nextTotalDelivered = deliveryTarget.currentDeliveredQty + toDeliverNow;
     setDelivering(true);
     try {
-      await onToggleDistribute(deliveryTarget.booking.id, deliveryTarget.product.id, clamped);
+      await onToggleDistribute(
+        deliveryTarget.booking.id,
+        deliveryTarget.product.id,
+        nextTotalDelivered,
+      );
       setDeliveryTarget(null);
     } finally {
       setDelivering(false);
@@ -600,7 +613,7 @@ export function VolunteerDoorBoard({
                                         orderedQty: qty,
                                         currentDeliveredQty: deliveredQty,
                                       });
-                                      setDeliveryQty(deliveredQty > 0 ? deliveredQty : qty);
+                                      setDeliveryQty(Math.max(1, qty - deliveredQty));
                                     }}
                                     sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
                                   >
@@ -758,41 +771,80 @@ export function VolunteerDoorBoard({
       >
         <DialogTitle>Product Delivery</DialogTitle>
         <DialogContent dividers>
-          {deliveryTarget && (
-            <Stack spacing={2}>
-              <Box>
-                <Typography variant="subtitle2" fontWeight={700}>
-                  {deliveryTarget.booking.confirmationCode} — {deliveryTarget.booking.payer.fullName}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Product: <strong>{deliveryTarget.product.name}</strong>
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Ordered: {deliveryTarget.orderedQty} • Currently delivered:{' '}
-                  {deliveryTarget.currentDeliveredQty}
-                </Typography>
-              </Box>
+          {deliveryTarget && (() => {
+            const remainingQty = Math.max(
+              0,
+              deliveryTarget.orderedQty - deliveryTarget.currentDeliveredQty,
+            );
+            const safeQty = Math.max(1, Math.min(remainingQty, deliveryQty));
 
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label={`Total Quantity Delivered (max ${deliveryTarget.orderedQty})`}
-                value={deliveryQty}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (Number.isNaN(val)) {
-                    setDeliveryQty(0);
-                  } else {
-                    setDeliveryQty(Math.max(0, Math.min(deliveryTarget.orderedQty, Math.floor(val))));
-                  }
-                }}
-                slotProps={{
-                  htmlInput: { min: 0, max: deliveryTarget.orderedQty },
-                }}
-              />
-            </Stack>
-          )}
+            return (
+              <Stack spacing={2}>
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={700}>
+                    {deliveryTarget.booking.confirmationCode} — {deliveryTarget.booking.payer.fullName}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Product: <strong>{deliveryTarget.product.name}</strong>
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Ordered: {deliveryTarget.orderedQty} • Already delivered:{' '}
+                    {deliveryTarget.currentDeliveredQty} • Remaining: {remainingQty}
+                  </Typography>
+                </Box>
+
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    p: 1.5,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Box>
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      Deliver Now
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      New total: {deliveryTarget.currentDeliveredQty + safeQty} /{' '}
+                      {deliveryTarget.orderedQty}
+                    </Typography>
+                  </Box>
+
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <IconButton
+                      size="small"
+                      aria-label="Decrease delivery quantity"
+                      disabled={safeQty <= 1 || delivering}
+                      onClick={() => setDeliveryQty(Math.max(1, safeQty - 1))}
+                      sx={{ border: '1px solid', borderColor: 'divider' }}
+                    >
+                      <RemoveIcon fontSize="small" />
+                    </IconButton>
+                    <Typography
+                      variant="h6"
+                      fontWeight={800}
+                      sx={{ minWidth: 32, textAlign: 'center' }}
+                    >
+                      {safeQty}
+                    </Typography>
+                    <IconButton
+                      size="small"
+                      aria-label="Increase delivery quantity"
+                      disabled={safeQty >= remainingQty || delivering}
+                      onClick={() => setDeliveryQty(Math.min(remainingQty, safeQty + 1))}
+                      sx={{ border: '1px solid', borderColor: 'divider' }}
+                    >
+                      <AddIcon fontSize="small" />
+                    </IconButton>
+                  </Stack>
+                </Box>
+              </Stack>
+            );
+          })()}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeliveryTarget(null)} disabled={delivering}>
@@ -801,10 +853,14 @@ export function VolunteerDoorBoard({
           <Button
             variant="contained"
             color="primary"
-            disabled={delivering}
+            disabled={
+              delivering ||
+              !deliveryTarget ||
+              deliveryTarget.orderedQty - deliveryTarget.currentDeliveredQty <= 0
+            }
             onClick={() => void handleConfirmDelivery()}
           >
-            {delivering ? 'Saving...' : 'Save Delivery'}
+            {delivering ? 'Saving...' : 'Confirm Delivery'}
           </Button>
         </DialogActions>
       </Dialog>
