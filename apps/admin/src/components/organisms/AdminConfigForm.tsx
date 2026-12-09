@@ -455,44 +455,100 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Stack spacing={1}>
-                  <Stack direction="row" spacing={1} alignItems="flex-start">
-                    <TextField
-                      fullWidth
-                      label="Hero Image URL"
-                      placeholder="https://..."
-                      helperText="Recommended: 16:9 widescreen (e.g., 1600×900 px or 1200×675 px). Enter an absolute URL or upload."
-                      value={form.heroImageUrl ?? ''}
-                      onChange={(e) => setForm((p) => ({ ...p, heroImageUrl: e.target.value }))}
-                    />
+              <Grid size={{ xs: 12 }}>
+                <Stack spacing={1.5}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      flexWrap: 'wrap',
+                      gap: 1,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="subtitle2" fontWeight={700}>
+                        Hero Image
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Recommended: 16:9 widescreen (e.g., 1600×900 px or 1200×675 px). Enter an absolute URL or upload.
+                      </Typography>
+                    </Box>
                     <Button
                       component="label"
+                      size="small"
                       variant="outlined"
                       startIcon={<CloudUploadIcon />}
                       disabled={uploadingHero}
-                      sx={{ whiteSpace: 'nowrap', mt: 0.5, flexShrink: 0 }}
                     >
                       {uploadingHero ? 'Uploading...' : 'Upload'}
                       <input type="file" accept="image/*" hidden onChange={handleHeroFileSelect} />
                     </Button>
-                  </Stack>
-                  {form.heroImageUrl && (
-                    <Box
-                      component="img"
-                      src={form.heroImageUrl}
-                      alt="Hero preview"
-                      sx={{
-                        width: '100%',
-                        maxWidth: 260,
-                        height: 110,
-                        objectFit: 'cover',
-                        borderRadius: 1,
-                        border: '1px solid',
-                        borderColor: 'divider',
-                      }}
+                  </Box>
+
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
+                      p: 1,
+                      borderRadius: 1,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                    }}
+                  >
+                    {form.heroImageUrl ? (
+                      <Box
+                        component="img"
+                        src={form.heroImageUrl}
+                        alt="Hero preview"
+                        sx={{
+                          width: 64,
+                          height: 44,
+                          objectFit: 'cover',
+                          borderRadius: 1,
+                          flexShrink: 0,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                        }}
+                      />
+                    ) : (
+                      <Box
+                        sx={{
+                          width: 64,
+                          height: 44,
+                          borderRadius: 1,
+                          bgcolor: 'action.hover',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                    <TextField
+                      fullWidth
+                      size="small"
+                      placeholder="https://..."
+                      value={form.heroImageUrl ?? ''}
+                      onChange={(e) => setForm((p) => ({ ...p, heroImageUrl: e.target.value }))}
                     />
-                  )}
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      disabled={!form.heroImageUrl}
+                      aria-label="View hero image"
+                      onClick={() => setPreviewImageUrl(form.heroImageUrl ?? null)}
+                    >
+                      <VisibilityIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      disabled={!form.heroImageUrl}
+                      aria-label="Clear hero image"
+                      onClick={() => setForm((p) => ({ ...p, heroImageUrl: '' }))}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
                 </Stack>
               </Grid>
               <Grid size={{ xs: 12 }}>
