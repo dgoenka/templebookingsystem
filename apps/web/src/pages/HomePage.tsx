@@ -515,13 +515,16 @@ export function HomePage() {
             }}
           >
             <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="h6" fontWeight={800} sx={{ lineHeight: 1.25 }}>
+                {readMoreEvent.festivalName}
+              </Typography>
               {readMoreEvent.tagline && (
                 <Chip
                   label={readMoreEvent.tagline}
                   size="small"
                   color="primary"
                   sx={{
-                    mb: 0.75,
+                    mt: 0.75,
                     height: 'auto',
                     maxWidth: '100%',
                     py: 0.35,
@@ -532,9 +535,6 @@ export function HomePage() {
                   }}
                 />
               )}
-              <Typography variant="h6" fontWeight={800} sx={{ lineHeight: 1.25 }}>
-                {readMoreEvent.festivalName}
-              </Typography>
             </Box>
             <IconButton
               aria-label="Close"
