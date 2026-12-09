@@ -5,6 +5,10 @@ import {
   Card,
   CardContent,
   Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   FormControl,
   FormControlLabel,
@@ -23,6 +27,7 @@ import AddIcon from '@mui/icons-material/Add';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import {
   getEventProducts,
   SUPPORTED_LOCALES,
@@ -52,6 +57,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
   const [saving, setSaving] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeLocale, setActiveLocale] = useState<SupportedLocale>(
@@ -179,6 +185,28 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
     } finally {
       setUploadingGallery(false);
     }
+  };
+
+  const updateGalleryImage = (index: number, url: string) => {
+    setForm((prev) => {
+      const next = [...(prev.galleryImageUrls ?? [])];
+      next[index] = url;
+      return { ...prev, galleryImageUrls: next };
+    });
+  };
+
+  const addGalleryImage = () => {
+    setForm((prev) => ({
+      ...prev,
+      galleryImageUrls: [...(prev.galleryImageUrls ?? []), ''],
+    }));
+  };
+
+  const removeGalleryImage = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      galleryImageUrls: (prev.galleryImageUrls ?? []).filter((_, idx) => idx !== index),
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -314,59 +342,123 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   )}
                 </Stack>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Stack spacing={1}>
-                  <Stack direction="row" spacing={1} alignItems="flex-start">
-                    <TextField
-                      fullWidth
-                      label="Gallery Image URLs (comma-separated)"
-                      placeholder="https://..."
-                      helperText="Recommended: 16:10 or 4:3 landscape (e.g., 1200×750 px or 1200×900 px). Enter absolute URLs or upload."
-                      value={(form.galleryImageUrls ?? []).join(', ')}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          galleryImageUrls: e.target.value
-                            .split(',')
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                        }))
-                      }
-                    />
-                    <Button
-                      component="label"
-                      variant="outlined"
-                      startIcon={<CloudUploadIcon />}
-                      disabled={uploadingGallery}
-                      sx={{ whiteSpace: 'nowrap', mt: 0.5, flexShrink: 0 }}
-                    >
-                      {uploadingGallery ? 'Uploading...' : 'Upload'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        hidden
-                        onChange={handleGalleryFilesSelect}
-                      />
-                    </Button>
-                  </Stack>
-                  {(form.galleryImageUrls ?? []).length > 0 && (
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Grid size={{ xs: 12 }}>
+                <Stack spacing={1.5}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      flexWrap: 'wrap',
+                      gap: 1,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="subtitle2" fontWeight={700}>
+                        Gallery Images
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Recommended: 16:10 or 4:3 landscape (e.g., 1200×750 px or 1200×900 px). Enter absolute URLs or upload.
+                      </Typography>
+                    </Box>
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<AddIcon />}
+                        onClick={addGalleryImage}
+                      >
+                        Add URL
+                      </Button>
+                      <Button
+                        component="label"
+                        size="small"
+                        variant="outlined"
+                        startIcon={<CloudUploadIcon />}
+                        disabled={uploadingGallery}
+                      >
+                        {uploadingGallery ? 'Uploading...' : 'Upload'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          hidden
+                          onChange={handleGalleryFilesSelect}
+                        />
+                      </Button>
+                    </Stack>
+                  </Box>
+
+                  {(form.galleryImageUrls ?? []).length === 0 ? (
+                    <Typography variant="body2" color="text.secondary">
+                      No gallery images added yet. Click &quot;Upload&quot; or &quot;Add URL&quot;.
+                    </Typography>
+                  ) : (
+                    <Stack spacing={1}>
                       {(form.galleryImageUrls ?? []).map((url, idx) => (
                         <Box
-                          key={`${url}-${idx}`}
-                          component="img"
-                          src={url}
-                          alt={`Gallery ${idx + 1}`}
+                          key={idx}
                           sx={{
-                            width: 84,
-                            height: 56,
-                            objectFit: 'cover',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.5,
+                            p: 1,
                             borderRadius: 1,
                             border: '1px solid',
                             borderColor: 'divider',
                           }}
-                        />
+                        >
+                          {url ? (
+                            <Box
+                              component="img"
+                              src={url}
+                              alt={`Gallery ${idx + 1}`}
+                              sx={{
+                                width: 64,
+                                height: 44,
+                                objectFit: 'cover',
+                                borderRadius: 1,
+                                flexShrink: 0,
+                                border: '1px solid',
+                                borderColor: 'divider',
+                              }}
+                            />
+                          ) : (
+                            <Box
+                              sx={{
+                                width: 64,
+                                height: 44,
+                                borderRadius: 1,
+                                bgcolor: 'action.hover',
+                                flexShrink: 0,
+                              }}
+                            />
+                          )}
+                          <TextField
+                            fullWidth
+                            size="small"
+                            placeholder="https://..."
+                            value={url}
+                            onChange={(e) => updateGalleryImage(idx, e.target.value)}
+                          />
+                          <IconButton
+                            size="small"
+                            color="primary"
+                            disabled={!url}
+                            aria-label={`View gallery image ${idx + 1}`}
+                            onClick={() => setPreviewImageUrl(url)}
+                          >
+                            <VisibilityIcon fontSize="small" />
+                          </IconButton>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label={`Delete gallery image ${idx + 1}`}
+                            onClick={() => removeGalleryImage(idx)}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
                       ))}
                     </Stack>
                   )}
@@ -744,6 +836,34 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
           </Button>
         </Box>
       </Stack>
+
+      <Dialog
+        open={Boolean(previewImageUrl)}
+        onClose={() => setPreviewImageUrl(null)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>Image Preview</DialogTitle>
+        <DialogContent dividers>
+          {previewImageUrl && (
+            <Box
+              component="img"
+              src={previewImageUrl}
+              alt="Gallery preview"
+              sx={{
+                width: '100%',
+                maxHeight: 460,
+                objectFit: 'cover',
+                borderRadius: 1,
+                display: 'block',
+              }}
+            />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPreviewImageUrl(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
