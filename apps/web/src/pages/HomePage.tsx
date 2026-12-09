@@ -189,39 +189,49 @@ export function HomePage() {
                 type="submit"
                 variant="contained"
                 size="medium"
-                startIcon={<SearchIcon />}
+                aria-label={t('confirmation.lookupButton')}
                 sx={{
                   bgcolor: '#FFD54F',
                   color: '#4A101E',
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
-                  px: { xs: 2, sm: 2.5 },
+                  minWidth: { xs: 42, sm: 'auto' },
+                  px: { xs: 1.25, sm: 2.5 },
                   flexShrink: 0,
+                  gap: { xs: 0, sm: 0.75 },
                   '&:hover': { bgcolor: '#FFE082' },
                 }}
               >
-                {t('confirmation.lookupButton')}
+                <SearchIcon fontSize="small" />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                  {t('confirmation.lookupButton')}
+                </Box>
               </Button>
               <Button
                 type="button"
                 variant="outlined"
                 size="medium"
-                startIcon={<QrCodeScannerIcon />}
+                aria-label={t('home.scanQr')}
                 onClick={() => setScannerOpen(true)}
                 sx={{
                   borderColor: 'rgba(255, 255, 255, 0.5)',
                   color: '#FFFFFF',
                   fontWeight: 700,
                   whiteSpace: 'nowrap',
-                  px: { xs: 1.75, sm: 2.25 },
+                  minWidth: { xs: 42, sm: 'auto' },
+                  px: { xs: 1.25, sm: 2.25 },
                   flexShrink: 0,
+                  gap: { xs: 0, sm: 0.75 },
                   '&:hover': {
                     borderColor: '#FFFFFF',
                     bgcolor: 'rgba(255, 255, 255, 0.12)',
                   },
                 }}
               >
-                {t('home.scanQr')}
+                <QrCodeScannerIcon fontSize="small" />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                  {t('home.scanQr')}
+                </Box>
               </Button>
             </Stack>
             {lookupError && (
