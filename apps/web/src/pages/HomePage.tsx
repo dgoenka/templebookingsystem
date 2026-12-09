@@ -164,6 +164,11 @@ export function HomePage() {
     await performLookup(lookupCode);
   };
 
+  const localizedEvents = useMemo(
+    () => events.map((ev) => resolveLocalizedEventConfig(ev, i18n.language)),
+    [events, i18n.language],
+  );
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -172,14 +177,9 @@ export function HomePage() {
     );
   }
 
-  if (error || events.length === 0) {
+  if (error || localizedEvents.length === 0) {
     return <Alert severity="error">{error ?? t('home.noEvents')}</Alert>;
   }
-
-  const localizedEvents = useMemo(
-    () => events.map((ev) => resolveLocalizedEventConfig(ev, i18n.language)),
-    [events, i18n.language],
-  );
 
   const primaryEvent = localizedEvents[0];
   const matchedBookingEvent = confirmedBooking
