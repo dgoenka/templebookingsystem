@@ -128,6 +128,15 @@ export function HomePage() {
 
   return (
     <Stack spacing={4}>
+      <Box>
+        <Typography variant="h4" component="h1" fontWeight={800} color="primary.main">
+          Upcoming Temple Events & Festivals
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          Reserve passes online, pick your nights, and breeze through temple gate check-in.
+        </Typography>
+      </Box>
+
       {/* Top Quick Booking Search */}
       <Paper
         component="form"
@@ -200,15 +209,6 @@ export function HomePage() {
 
       {/* Events List */}
       <Stack spacing={3}>
-        <Box>
-          <Typography variant="h4" component="h1" fontWeight={800} color="primary.main">
-            Upcoming Temple Events & Festivals
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Reserve passes online, pick your nights, and breeze through temple gate check-in.
-          </Typography>
-        </Box>
-
         {events.map((ev, index) => {
           const activeDays = ev.festivalDays.filter((d) => d.isActive);
           const isGarba = /garba|navratri/i.test(ev.festivalName);
@@ -301,33 +301,67 @@ export function HomePage() {
                     </Box>
                   )}
 
-                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                    <Chip
-                      size="small"
-                      icon={<CalendarMonthIcon />}
-                      label={
-                        activeDays.length > 0
-                          ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
-                              activeDays.length > 1
-                                ? ` – ${activeDays[activeDays.length - 1].date}`
-                                : ''
-                            })`
-                          : 'Dates TBD'
-                      }
-                    />
-                    <Chip
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
-                    />
-                    {ev.addonLabel && (
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    alignItems={{ xs: 'stretch', sm: 'center' }}
+                    justifyContent="space-between"
+                    spacing={2}
+                  >
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                       <Chip
                         size="small"
-                        variant="outlined"
-                        label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
+                        icon={<CalendarMonthIcon />}
+                        label={
+                          activeDays.length > 0
+                            ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
+                                activeDays.length > 1
+                                  ? ` – ${activeDays[activeDays.length - 1].date}`
+                                  : ''
+                              })`
+                            : 'Dates TBD'
+                        }
                       />
-                    )}
+                      <Chip
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                        label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
+                      />
+                      {ev.addonLabel && (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
+                        />
+                      )}
+                    </Stack>
+
+                    <Button
+                      component={RouterLink}
+                      to={`/book/${ev.slug || ev.id}`}
+                      variant="contained"
+                      size="large"
+                      startIcon={<ConfirmationNumberIcon />}
+                      sx={{
+                        bgcolor: '#FFD54F',
+                        color: '#4A101E',
+                        fontWeight: 800,
+                        px: 3,
+                        py: 1.25,
+                        fontSize: '1rem',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                        '&:hover': { bgcolor: '#FFE082' },
+                      }}
+                    >
+                      {hasSavedProgress
+                        ? isGarba
+                          ? 'Resume Garba Booking'
+                          : `Resume Booking — ${ev.festivalName}`
+                        : isGarba
+                          ? 'Buy Garba Tickets'
+                          : `Buy Tickets — ${ev.festivalName}`}
+                    </Button>
                   </Stack>
 
                   {synopsis && (
@@ -349,33 +383,6 @@ export function HomePage() {
                       </Link>
                     </Typography>
                   )}
-
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                    <Button
-                      component={RouterLink}
-                      to={`/book/${ev.slug || ev.id}`}
-                      variant="contained"
-                      size="large"
-                      startIcon={<ConfirmationNumberIcon />}
-                      sx={{
-                        bgcolor: '#FFD54F',
-                        color: '#4A101E',
-                        fontWeight: 800,
-                        px: 3.5,
-                        py: 1.4,
-                        fontSize: '1.05rem',
-                        '&:hover': { bgcolor: '#FFE082' },
-                      }}
-                    >
-                      {hasSavedProgress
-                        ? isGarba
-                          ? 'Resume Garba Booking'
-                          : `Resume Booking — ${ev.festivalName}`
-                        : isGarba
-                          ? 'Buy Garba Tickets'
-                          : `Buy Tickets — ${ev.festivalName}`}
-                    </Button>
-                  </Box>
                 </Stack>
               </CardContent>
             </Card>
