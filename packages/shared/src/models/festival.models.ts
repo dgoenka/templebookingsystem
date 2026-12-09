@@ -243,8 +243,10 @@ export interface BookingRecord {
   checkedIn: boolean;
   /** List of festival day IDs for which this booking has been checked in. */
   checkedInDays?: string[];
-  /** List of event product IDs that have been distributed at the gate. */
+  /** List of event product IDs that have been fully distributed at the gate. */
   distributedProductIds?: string[];
+  /** Map of productId -> quantity delivered at the gate. */
+  deliveredProductQuantities?: Record<string, number>;
   /** ISO timestamp when checked in, if applicable. */
   checkedInAt?: string;
   createdAt: string;

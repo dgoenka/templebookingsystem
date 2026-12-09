@@ -68,10 +68,10 @@ export function VolunteerDoorPage() {
   const handleToggleDistribute = async (
     bookingId: string,
     productId: string,
-    distributed: boolean,
+    deliveredQuantity: number,
   ) => {
     try {
-      await staffApi.setProductDistributed(bookingId, productId, distributed);
+      await staffApi.setProductDistributed(bookingId, productId, deliveredQuantity);
       await fetchData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update product distribution');
@@ -106,7 +106,7 @@ export function VolunteerDoorPage() {
     <Stack spacing={3}>
       <Box>
         <Typography variant="h4" component="h1">
-          Gate Check-In & Door List
+          Gate Check-In & Distribution
         </Typography>
       </Box>
 

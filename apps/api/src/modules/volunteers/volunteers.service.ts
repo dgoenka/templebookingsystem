@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  getEventProducts,
   getLatestOpenedDay,
   type BookingRecord,
   type StaffUserProfile,
@@ -131,27 +132,68 @@ export class VolunteersService {
   }
 
   /**
-   * Marks an ordered event product as distributed (or reverts) at the gate.
+   * Updates the delivered quantity for an ordered event product at the gate.
+   * Enforces `0 <= deliveredQuantity <= orderedQuantity`.
    */
   async setProductDistributed(
     bookingId: string,
     productId: string,
-    distributed: boolean,
+    deliveredQuantity?: number,
+    distributed?: boolean,
   ): Promise<BookingRecord> {
     const booking = await this.bookingRepo.findOne({ where: { id: bookingId } });
     if (!booking) {
       throw new NotFoundException(`Booking ${bookingId} not found`);
     }
-    if (distributed && booking.status !== 'PAID') {
+
+    const eventConfig = booking.eventId
+      ? await this.configService.getEventBySlugOrId(booking.eventId)
+      : await this.configService.getActiveConfig();
+    const eventProducts = getEventProducts(eventConfig);
+    const productIndex = eventProducts.findIndex((p) => p.id === productId);
+    const explicitQty = booking.selection.productSelections?.find(
+      (p) => p.productId === productId,
+    )?.quantity;
+    const orderedQty =
+      explicitQty !== undefined
+        ? explicitQty
+        : productIndex === 0 || productId === 'product-dandiya'
+          ? booking.selection.dandiyaPairs ?? 0
+          : 0;
+
+    if (orderedQty <= 0) {
+      throw new BadRequestException('This booking has no ordered quantity for the selected product');
+    }
+
+    const nextQty =
+      typeof deliveredQuantity === 'number'
+        ? Math.floor(deliveredQuantity)
+        : distributed
+          ? orderedQty
+          : 0;
+
+    if (nextQty > 0 && booking.status !== 'PAID') {
       throw new BadRequestException('Booking must be marked Paid before distributing products');
     }
+    if (nextQty < 0 || nextQty > orderedQty) {
+      throw new BadRequestException(
+        `Delivered quantity (${nextQty}) must be between 0 and ${orderedQty}`,
+      );
+    }
+
+    booking.deliveredProductQuantities = {
+      ...(booking.deliveredProductQuantities ?? {}),
+      [productId]: nextQty,
+    };
+
     const nextProducts = new Set(booking.distributedProductIds ?? []);
-    if (distributed) {
+    if (nextQty >= orderedQty) {
       nextProducts.add(productId);
     } else {
       nextProducts.delete(productId);
     }
     booking.distributedProductIds = [...nextProducts];
+
     const saved = await this.bookingRepo.save(booking);
     return saved.toRecord();
   }

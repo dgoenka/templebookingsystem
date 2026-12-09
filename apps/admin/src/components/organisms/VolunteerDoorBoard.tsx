@@ -38,6 +38,7 @@ import {
   getEventProducts,
   getLatestOpenedDay,
   type BookingRecord,
+  type EventProduct,
   type FestivalDay,
   type FestivalPricingConfig,
   type PaymentMethod,
@@ -75,7 +76,7 @@ export interface VolunteerDoorBoardProps {
   onToggleDistribute?: (
     bookingId: string,
     productId: string,
-    distributed: boolean,
+    deliveredQuantity: number,
   ) => void | Promise<void>;
   onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<void>;
   onFind?: () => void;
@@ -130,6 +131,26 @@ export function VolunteerDoorBoard({
   const [selectedPaymentMode, setSelectedPaymentMode] = useState<GatePaymentMode>('CASH');
   const [paying, setPaying] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [deliveryTarget, setDeliveryTarget] = useState<{
+    booking: BookingRecord;
+    product: EventProduct;
+    orderedQty: number;
+    currentDeliveredQty: number;
+  } | null>(null);
+  const [deliveryQty, setDeliveryQty] = useState(0);
+  const [delivering, setDelivering] = useState(false);
+
+  const handleConfirmDelivery = async () => {
+    if (!deliveryTarget || !onToggleDistribute) return;
+    const clamped = Math.max(0, Math.min(deliveryTarget.orderedQty, Math.floor(deliveryQty)));
+    setDelivering(true);
+    try {
+      await onToggleDistribute(deliveryTarget.booking.id, deliveryTarget.product.id, clamped);
+      setDeliveryTarget(null);
+    } finally {
+      setDelivering(false);
+    }
+  };
 
   const handleConfirmPay = async () => {
     if (!payTarget || !onMarkPaid) return;
@@ -545,28 +566,47 @@ export function VolunteerDoorBoard({
                               </Button>
 
                               {orderedProducts.map(({ prod, qty }) => {
-                                const isDistributed = Boolean(
-                                  booking.distributedProductIds?.includes(prod.id),
-                                );
+                                const deliveredQty =
+                                  booking.deliveredProductQuantities?.[prod.id] ??
+                                  (booking.distributedProductIds?.includes(prod.id) ? qty : 0);
+                                const isFullyDelivered = deliveredQty >= qty;
                                 const canDistribute = canCheckIn && booking.status === 'PAID';
+
+                                if (isFullyDelivered) {
+                                  return (
+                                    <Chip
+                                      key={prod.id}
+                                      size="small"
+                                      color="success"
+                                      variant="outlined"
+                                      icon={<CheckCircleIcon />}
+                                      label={`${prod.name} Delivered (${deliveredQty}/${qty})`}
+                                    />
+                                  );
+                                }
+
                                 return (
                                   <Button
                                     key={prod.id}
                                     size="small"
                                     disabled={!canDistribute}
-                                    variant={isDistributed ? 'outlined' : 'contained'}
-                                    color={isDistributed ? 'success' : 'secondary'}
-                                    startIcon={
-                                      isDistributed ? <CheckCircleIcon /> : <Inventory2Icon />
-                                    }
-                                    onClick={() =>
-                                      onToggleDistribute?.(booking.id, prod.id, !isDistributed)
-                                    }
+                                    variant="contained"
+                                    color="secondary"
+                                    startIcon={<Inventory2Icon />}
+                                    onClick={() => {
+                                      setDeliveryTarget({
+                                        booking,
+                                        product: prod,
+                                        orderedQty: qty,
+                                        currentDeliveredQty: deliveredQty,
+                                      });
+                                      setDeliveryQty(deliveredQty > 0 ? deliveredQty : qty);
+                                    }}
                                     sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
                                   >
-                                    {isDistributed
-                                      ? `Distributed · ${prod.name} (Undo)`
-                                      : `Give ${prod.name} (${qty}×)`}
+                                    {deliveredQty > 0
+                                      ? `Deliver ${prod.name} (${deliveredQty}/${qty})`
+                                      : `Deliver ${prod.name} (${qty}×)`}
                                   </Button>
                                 );
                               })}
@@ -704,6 +744,67 @@ export function VolunteerDoorBoard({
               : selectedPaymentMode === 'CASH'
                 ? 'Confirm Cash Payment'
                 : 'Proceed to Pay'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deliveryTarget)}
+        onClose={() => {
+          if (!delivering) setDeliveryTarget(null);
+        }}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Product Delivery</DialogTitle>
+        <DialogContent dividers>
+          {deliveryTarget && (
+            <Stack spacing={2}>
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700}>
+                  {deliveryTarget.booking.confirmationCode} — {deliveryTarget.booking.payer.fullName}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Product: <strong>{deliveryTarget.product.name}</strong>
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Ordered: {deliveryTarget.orderedQty} • Currently delivered:{' '}
+                  {deliveryTarget.currentDeliveredQty}
+                </Typography>
+              </Box>
+
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label={`Total Quantity Delivered (max ${deliveryTarget.orderedQty})`}
+                value={deliveryQty}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isNaN(val)) {
+                    setDeliveryQty(0);
+                  } else {
+                    setDeliveryQty(Math.max(0, Math.min(deliveryTarget.orderedQty, Math.floor(val))));
+                  }
+                }}
+                slotProps={{
+                  htmlInput: { min: 0, max: deliveryTarget.orderedQty },
+                }}
+              />
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeliveryTarget(null)} disabled={delivering}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={delivering}
+            onClick={() => void handleConfirmDelivery()}
+          >
+            {delivering ? 'Saving...' : 'Save Delivery'}
           </Button>
         </DialogActions>
       </Dialog>

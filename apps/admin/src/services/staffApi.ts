@@ -183,11 +183,11 @@ export const staffApi = {
   setProductDistributed(
     bookingId: string,
     productId: string,
-    distributed: boolean,
+    deliveredQuantity: number,
   ): Promise<BookingRecord> {
     return request<BookingRecord>(`/volunteers/bookings/${encodeURIComponent(bookingId)}/distribute`, {
       method: 'PATCH',
-      body: JSON.stringify({ productId, distributed }),
+      body: JSON.stringify({ productId, deliveredQuantity }),
     });
   },
 

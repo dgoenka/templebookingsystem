@@ -8,7 +8,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import type { BookingRecord, VolunteerDashboardStats } from '@garba/shared';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
 import { type AuthenticatedRequest, JwtAuthGuard } from '../auth/guards/auth.guard';
@@ -47,9 +47,16 @@ export class DistributeProductDto {
   @IsString()
   productId: string;
 
-  @ApiProperty({ example: true })
+  @ApiPropertyOptional({ example: 2, minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  deliveredQuantity?: number;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
   @IsBoolean()
-  distributed: boolean;
+  distributed?: boolean;
 }
 
 /**
@@ -137,6 +144,11 @@ export class VolunteersController {
     @Param('id') id: string,
     @Body() dto: DistributeProductDto,
   ): Promise<BookingRecord> {
-    return this.volunteersService.setProductDistributed(id, dto.productId, dto.distributed);
+    return this.volunteersService.setProductDistributed(
+      id,
+      dto.productId,
+      dto.deliveredQuantity,
+      dto.distributed,
+    );
   }
 }

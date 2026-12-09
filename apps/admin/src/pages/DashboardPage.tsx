@@ -114,7 +114,7 @@ export function DashboardPage() {
                   <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
                     <HowToRegIcon color="primary" />
                     <Typography variant="h6" fontWeight={700}>
-                      Gate Check-In & Door List
+                      Gate Check-In & Distribution
                     </Typography>
                   </Stack>
                   <Typography variant="body2" color="text.secondary" mb={2}>
