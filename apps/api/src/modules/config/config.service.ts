@@ -66,6 +66,10 @@ export class FestivalConfigService {
         first.tagline = DEFAULT_GARBA_TAGLINE;
         dirty = true;
       }
+      if (!first.shortTagline) {
+        first.shortTagline = '9 Nights of Garba';
+        dirty = true;
+      }
       if (!first.description) {
         first.description = DEFAULT_GARBA_DESCRIPTION;
         dirty = true;
@@ -92,6 +96,7 @@ export class FestivalConfigService {
       slug: 'sharad-navratri-garba-2026',
       festivalName: 'Sharad Navratri Garba Festival 2026',
       tagline: DEFAULT_GARBA_TAGLINE,
+      shortTagline: '9 Nights of Garba',
       description: DEFAULT_GARBA_DESCRIPTION,
       heroImageUrl: '/images/garba-hero.jpg',
       galleryImageUrls: ['/images/garba-hero.jpg', '/images/garba-dandiya.jpg'],
@@ -150,6 +155,7 @@ export class FestivalConfigService {
       slug,
       festivalName: name,
       tagline: dto.tagline?.trim() || '',
+      shortTagline: dto.shortTagline?.trim() || '',
       description: dto.description?.trim() || '',
       heroImageUrl: dto.heroImageUrl?.trim() || '/images/garba-hero.jpg',
       galleryImageUrls:

@@ -52,6 +52,11 @@ export class UpdateFestivalConfigDto {
   @IsString()
   tagline?: string;
 
+  @ApiPropertyOptional({ example: '9 Nights of Garba' })
+  @IsOptional()
+  @IsString()
+  shortTagline?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

@@ -126,9 +126,15 @@ export function HomePage() {
     : primaryEvent;
 
   return (
-    <Stack spacing={4}>
+    <Stack spacing={{ xs: 2, sm: 3.5 }}>
       <Box>
-        <Typography variant="h4" component="h1" fontWeight={800} color="primary.main">
+        <Typography
+          variant="h4"
+          component="h1"
+          fontWeight={800}
+          color="primary.main"
+          sx={{ fontSize: { xs: '1.45rem', sm: '2.125rem' } }}
+        >
           Upcoming Temple Events & Festivals
         </Typography>
       </Box>
@@ -139,24 +145,27 @@ export function HomePage() {
         onSubmit={handleLookup}
         elevation={2}
         sx={{
-          p: { xs: 2.5, sm: 3 },
+          p: { xs: 1.75, sm: 3 },
           borderRadius: 3,
           background:
             'linear-gradient(135deg, rgba(107, 29, 47, 0.96) 0%, rgba(145, 42, 62, 0.94) 65%, rgba(196, 118, 28, 0.9) 100%)',
           color: '#FFFFFF',
         }}
       >
-        <Grid container spacing={2} alignItems="center">
+        <Grid container spacing={{ xs: 1.25, sm: 2 }} alignItems="center">
           <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="h6" fontWeight={800}>
+            <Typography variant="subtitle1" fontWeight={800} sx={{ fontSize: { xs: '1rem', sm: '1.2rem' } }}>
               {t('confirmation.lookupTitle')}
             </Typography>
-            <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.86)' }}>
+            <Typography
+              variant="body2"
+              sx={{ color: 'rgba(255,255,255,0.86)', display: { xs: 'none', sm: 'block' } }}
+            >
               Enter your confirmation code to view your digital pass or gate receipt.
             </Typography>
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
+            <Stack direction="row" spacing={1}>
               <TextField
                 size="small"
                 fullWidth
@@ -207,37 +216,32 @@ export function HomePage() {
       <Stack spacing={3}>
         {events.map((ev, index) => {
           const activeDays = ev.festivalDays.filter((d) => d.isActive);
-          const isGarba = /garba|navratri/i.test(ev.festivalName);
           const synopsis = ev.description ? buildSynopsis(ev.description) : null;
           const hasSavedProgress = hasMeaningfulBookingProgress(loadBookingProgress(ev.id));
+
+          const shortBadge = ev.shortTagline || ev.tagline || t('hero.badge');
 
           const buyButton = (
             <Button
               component={RouterLink}
               to={`/book/${ev.slug || ev.id}`}
               variant="contained"
-              size="large"
+              size="medium"
               startIcon={<ConfirmationNumberIcon />}
               sx={{
                 bgcolor: '#FFD54F',
                 color: '#4A101E',
                 fontWeight: 800,
-                px: { xs: 2.25, sm: 3 },
-                py: { xs: 0.9, sm: 1.25 },
-                fontSize: { xs: '0.9rem', sm: '1rem' },
+                px: { xs: 2, sm: 2.75 },
+                py: { xs: 0.75, sm: 1.1 },
+                fontSize: { xs: '0.875rem', sm: '0.975rem' },
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
                 boxShadow: 3,
                 '&:hover': { bgcolor: '#FFE082' },
               }}
             >
-              {hasSavedProgress
-                ? isGarba
-                  ? 'Resume Garba Booking'
-                  : `Resume Booking — ${ev.festivalName}`
-                : isGarba
-                  ? 'Buy Garba Tickets'
-                  : `Buy Tickets — ${ev.festivalName}`}
+              Buy Passes
             </Button>
           );
 
@@ -264,7 +268,7 @@ export function HomePage() {
                     image={ev.heroImageUrl}
                     alt={ev.festivalName}
                     sx={{
-                      height: { xs: 290, sm: 300, md: 340 },
+                      height: { xs: 195, sm: 280, md: 320 },
                       objectFit: 'cover',
                     }}
                   />
@@ -275,18 +279,43 @@ export function HomePage() {
                       background:
                         'linear-gradient(180deg, rgba(20,6,10,0.08) 0%, rgba(74,16,30,0.92) 100%)',
                       display: 'flex',
-                      flexDirection: { xs: 'column', sm: 'row' },
-                      justifyContent: { xs: 'flex-end', sm: 'space-between' },
-                      alignItems: { xs: 'flex-start', sm: 'flex-end' },
-                      gap: { xs: 1.25, sm: 2 },
-                      p: { xs: 2, sm: 4 },
+                      flexDirection: 'column',
+                      justifyContent: 'flex-end',
+                      gap: { xs: 1, sm: 1.5 },
+                      p: { xs: 2, sm: 3.5 },
                       color: '#FFFFFF',
                     }}
                   >
-                    <Box sx={{ minWidth: 0, width: { xs: '100%', sm: 'auto' } }}>
-                      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 0.75 }}>
+                    <Typography
+                      variant="h3"
+                      component="h2"
+                      fontWeight={800}
+                      sx={{
+                        fontSize: { xs: '1.3rem', sm: '2.2rem' },
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {ev.festivalName}
+                    </Typography>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1.5,
+                        width: '100%',
+                      }}
+                    >
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        flexWrap="wrap"
+                        useFlexGap
+                        sx={{ minWidth: 0, flex: 1 }}
+                      >
                         <Chip
-                          label={ev.tagline || t('hero.badge')}
+                          label={shortBadge}
                           size="small"
                           sx={{
                             bgcolor: 'rgba(255, 213, 79, 0.92)',
@@ -309,19 +338,8 @@ export function HomePage() {
                           />
                         )}
                       </Stack>
-                      <Typography
-                        variant="h3"
-                        component="h2"
-                        fontWeight={800}
-                        sx={{
-                          fontSize: { xs: '1.35rem', sm: '2.35rem' },
-                          lineHeight: 1.2,
-                        }}
-                      >
-                        {ev.festivalName}
-                      </Typography>
+                      {buyButton}
                     </Box>
-                    {buyButton}
                   </Box>
                 </Box>
               )}

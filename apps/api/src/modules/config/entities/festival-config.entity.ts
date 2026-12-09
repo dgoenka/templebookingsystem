@@ -20,6 +20,9 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
   @Column({ type: 'varchar', length: 240, nullable: true })
   tagline?: string;
 
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  shortTagline?: string;
+
   @Column({ type: 'text', nullable: true })
   description?: string;
 

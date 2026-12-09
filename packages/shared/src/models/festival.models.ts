@@ -27,6 +27,8 @@ export interface FestivalPricingConfig {
   festivalName: string;
   /** Short hero subtitle shown on event cards and banners. */
   tagline?: string;
+  /** Ultra-short badge text shown on event cards beside the Buy Passes button. */
+  shortTagline?: string;
   /** Rich event description shown on the customer homepage and event card. */
   description?: string;
   /** Primary hero image URL. */

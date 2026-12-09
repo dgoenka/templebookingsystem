@@ -11,6 +11,7 @@ const NEW_EVENT_TEMPLATE: FestivalPricingConfig = {
   slug: '',
   festivalName: 'New Temple Event',
   tagline: '',
+  shortTagline: '',
   description: '',
   heroImageUrl: '/images/garba-hero.jpg',
   galleryImageUrls: ['/images/garba-hero.jpg'],

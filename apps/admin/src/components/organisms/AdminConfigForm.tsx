@@ -121,12 +121,21 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 8 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="Tagline"
                   value={form.tagline ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, tagline: e.target.value }))}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField
+                  fullWidth
+                  label="Short Card Badge"
+                  placeholder="e.g., 9 Nights of Garba"
+                  value={form.shortTagline ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, shortTagline: e.target.value }))}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
