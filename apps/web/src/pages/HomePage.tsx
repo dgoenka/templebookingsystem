@@ -223,9 +223,9 @@ export function HomePage() {
                 bgcolor: '#FFD54F',
                 color: '#4A101E',
                 fontWeight: 800,
-                px: 3,
-                py: 1.25,
-                fontSize: { xs: '0.95rem', sm: '1rem' },
+                px: { xs: 2.25, sm: 3 },
+                py: { xs: 0.9, sm: 1.25 },
+                fontSize: { xs: '0.9rem', sm: '1rem' },
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
                 boxShadow: 3,
@@ -265,7 +265,7 @@ export function HomePage() {
                     image={ev.heroImageUrl}
                     alt={ev.festivalName}
                     sx={{
-                      height: { xs: 250, sm: 300, md: 340 },
+                      height: { xs: 290, sm: 300, md: 340 },
                       objectFit: 'cover',
                     }}
                   />
@@ -274,18 +274,18 @@ export function HomePage() {
                       position: 'absolute',
                       inset: 0,
                       background:
-                        'linear-gradient(180deg, rgba(20,6,10,0.08) 0%, rgba(74,16,30,0.9) 100%)',
+                        'linear-gradient(180deg, rgba(20,6,10,0.08) 0%, rgba(74,16,30,0.92) 100%)',
                       display: 'flex',
                       flexDirection: { xs: 'column', sm: 'row' },
                       justifyContent: { xs: 'flex-end', sm: 'space-between' },
                       alignItems: { xs: 'flex-start', sm: 'flex-end' },
-                      gap: 2,
-                      p: { xs: 2.5, sm: 4 },
+                      gap: { xs: 1.25, sm: 2 },
+                      p: { xs: 2, sm: 4 },
                       color: '#FFFFFF',
                     }}
                   >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+                    <Box sx={{ minWidth: 0, width: { xs: '100%', sm: 'auto' } }}>
+                      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 0.75 }}>
                         <Chip
                           label={ev.tagline || t('hero.badge')}
                           size="small"
@@ -293,6 +293,13 @@ export function HomePage() {
                             bgcolor: 'rgba(255, 213, 79, 0.92)',
                             color: '#4A101E',
                             fontWeight: 700,
+                            height: 'auto',
+                            maxWidth: '100%',
+                            py: 0.25,
+                            '& .MuiChip-label': {
+                              whiteSpace: 'normal',
+                              lineHeight: 1.25,
+                            },
                           }}
                         />
                         {hasSavedProgress && (
@@ -307,7 +314,10 @@ export function HomePage() {
                         variant="h3"
                         component="h2"
                         fontWeight={800}
-                        sx={{ fontSize: { xs: '1.65rem', sm: '2.35rem' } }}
+                        sx={{
+                          fontSize: { xs: '1.35rem', sm: '2.35rem' },
+                          lineHeight: 1.2,
+                        }}
                       >
                         {ev.festivalName}
                       </Typography>
