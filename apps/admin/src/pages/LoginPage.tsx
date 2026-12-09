@@ -52,7 +52,7 @@ export function LoginPage() {
             <Box sx={{ textAlign: 'center' }}>
               <LockOutlinedIcon color="primary" sx={{ fontSize: 44 }} />
               <Typography variant="h5" sx={{ mt: 1 }}>
-                Garba Staff Portal
+                Temple Staff Portal
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Sign in with your Volunteer or Admin credentials

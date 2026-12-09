@@ -11,6 +11,8 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
+  Drawer,
   Grid2 as Grid,
   IconButton,
   Link,
@@ -18,6 +20,8 @@ import {
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import CloseIcon from '@mui/icons-material/Close';
@@ -56,6 +60,8 @@ function buildSynopsis(description: string, maxLength = MAX_SYNOPSIS_LENGTH): {
  */
 export function HomePage() {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [events, setEvents] = useState<FestivalPricingConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -391,91 +397,167 @@ export function HomePage() {
         })}
       </Stack>
 
-      {/* Fixed-size, always-scrollable Read More Dialog */}
-      <Dialog
-        open={Boolean(readMoreEvent)}
-        onClose={() => setReadMoreEvent(null)}
-        maxWidth="sm"
-        fullWidth
-      >
-        {readMoreEvent && (
+      {/* Read More: Bottom Drawer on mobile, fixed-size scrollable Dialog on desktop */}
+      {(() => {
+        if (!readMoreEvent) return null;
+
+        const scrollableStyles = {
+          overflowY: 'scroll' as const,
+          scrollbarGutter: 'stable',
+          '&::-webkit-scrollbar': {
+            width: '10px',
+            display: 'block',
+          },
+          '&::-webkit-scrollbar-track': {
+            backgroundColor: 'rgba(107, 29, 47, 0.06)',
+            borderRadius: '6px',
+          },
+          '&::-webkit-scrollbar-thumb': {
+            backgroundColor: 'rgba(107, 29, 47, 0.35)',
+            borderRadius: '6px',
+          },
+          '&::-webkit-scrollbar-thumb:hover': {
+            backgroundColor: 'rgba(107, 29, 47, 0.55)',
+          },
+        };
+
+        const headerContent = (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 1,
+            }}
+          >
+            <Box>
+              {readMoreEvent.tagline && (
+                <Chip
+                  label={readMoreEvent.tagline}
+                  size="small"
+                  color="primary"
+                  sx={{ mb: 0.75 }}
+                />
+              )}
+              <Typography variant="h6" fontWeight={800}>
+                {readMoreEvent.festivalName}
+              </Typography>
+            </Box>
+            <IconButton
+              aria-label="Close"
+              onClick={() => setReadMoreEvent(null)}
+              size="small"
+            >
+              <CloseIcon />
+            </IconButton>
+          </Box>
+        );
+
+        const bodyContent = (
+          <Stack spacing={1.5}>
+            {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
+              <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
+                {para.trim()}
+              </Typography>
+            ))}
+          </Stack>
+        );
+
+        const actionsContent = (
           <>
-            <DialogTitle
-              sx={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: 1,
-                pr: 1.5,
+            <Button onClick={() => setReadMoreEvent(null)}>Close</Button>
+            <Button
+              component={RouterLink}
+              to={`/book/${readMoreEvent.slug || readMoreEvent.id}`}
+              variant="contained"
+              startIcon={<ConfirmationNumberIcon />}
+              onClick={() => setReadMoreEvent(null)}
+            >
+              Buy Tickets
+            </Button>
+          </>
+        );
+
+        if (isMobile) {
+          return (
+            <Drawer
+              anchor="bottom"
+              open
+              onClose={() => setReadMoreEvent(null)}
+              slotProps={{
+                paper: {
+                  sx: {
+                    borderTopLeftRadius: 16,
+                    borderTopRightRadius: 16,
+                    maxHeight: '85vh',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  },
+                },
               }}
             >
-              <Box>
-                {readMoreEvent.tagline && (
-                  <Chip
-                    label={readMoreEvent.tagline}
-                    size="small"
-                    color="primary"
-                    sx={{ mb: 0.75 }}
-                  />
-                )}
-                <Typography variant="h6" fontWeight={800}>
-                  {readMoreEvent.festivalName}
-                </Typography>
+              <Box sx={{ pt: 1.25, pb: 0.5, display: 'flex', justifyContent: 'center' }}>
+                <Box
+                  sx={{
+                    width: 40,
+                    height: 4,
+                    borderRadius: 2,
+                    bgcolor: 'rgba(0, 0, 0, 0.2)',
+                  }}
+                />
               </Box>
-              <IconButton
-                aria-label="Close"
-                onClick={() => setReadMoreEvent(null)}
-                size="small"
+              <Box sx={{ px: 2.5, py: 1.5 }}>{headerContent}</Box>
+              <Divider />
+              <Box
+                sx={{
+                  px: 2.5,
+                  py: 2,
+                  flex: 1,
+                  minHeight: 0,
+                  ...scrollableStyles,
+                }}
               >
-                <CloseIcon />
-              </IconButton>
-            </DialogTitle>
+                {bodyContent}
+              </Box>
+              <Divider />
+              <Box
+                sx={{
+                  px: 2.5,
+                  py: 1.5,
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 1,
+                }}
+              >
+                {actionsContent}
+              </Box>
+            </Drawer>
+          );
+        }
+
+        return (
+          <Dialog
+            open
+            onClose={() => setReadMoreEvent(null)}
+            maxWidth="sm"
+            fullWidth
+          >
+            <DialogTitle sx={{ pr: 1.5 }}>{headerContent}</DialogTitle>
             <DialogContent
               dividers
               sx={{
-                height: { xs: 320, sm: 380 },
-                overflowY: 'scroll',
-                scrollbarGutter: 'stable',
-                '&::-webkit-scrollbar': {
-                  width: '10px',
-                  display: 'block',
-                },
-                '&::-webkit-scrollbar-track': {
-                  backgroundColor: 'rgba(107, 29, 47, 0.06)',
-                  borderRadius: '6px',
-                },
-                '&::-webkit-scrollbar-thumb': {
-                  backgroundColor: 'rgba(107, 29, 47, 0.35)',
-                  borderRadius: '6px',
-                },
-                '&::-webkit-scrollbar-thumb:hover': {
-                  backgroundColor: 'rgba(107, 29, 47, 0.55)',
-                },
+                height: 380,
+                ...scrollableStyles,
               }}
             >
-              <Stack spacing={1.5}>
-                {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
-                  <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
-                    {para.trim()}
-                  </Typography>
-                ))}
-              </Stack>
+              {bodyContent}
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 1.75 }}>
-              <Button onClick={() => setReadMoreEvent(null)}>Close</Button>
-              <Button
-                component={RouterLink}
-                to={`/book/${readMoreEvent.slug || readMoreEvent.id}`}
-                variant="contained"
-                startIcon={<ConfirmationNumberIcon />}
-                onClick={() => setReadMoreEvent(null)}
-              >
-                Buy Tickets
-              </Button>
+              {actionsContent}
             </DialogActions>
-          </>
-        )}
-      </Dialog>
+          </Dialog>
+        );
+      })()}
     </Stack>
   );
 }

@@ -40,7 +40,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         }}
       >
         <Typography variant="caption" color="text.secondary">
-          Temple Garba Festival Portal • Configurable Pricing & Volunteer Door Check-In
+          Temple Events & Festival Portal • Online Passes & Gate Check-In
         </Typography>
       </Box>
     </Box>

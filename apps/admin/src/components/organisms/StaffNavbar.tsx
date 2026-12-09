@@ -77,7 +77,7 @@ export function StaffNavbar() {
                   <AdminPanelSettingsIcon sx={{ color: '#FFD54F' }} />
                   <Box>
                     <Typography variant="subtitle1" fontWeight={700} lineHeight={1.15}>
-                      Garba Staff Portal
+                      Temple Staff Portal
                     </Typography>
                     {user && (
                       <Typography variant="caption" sx={{ opacity: 0.85 }}>
@@ -152,7 +152,7 @@ export function StaffNavbar() {
                 noWrap
                 sx={{ fontSize: { xs: '1.05rem', sm: '1.25rem' } }}
               >
-                Garba Staff Portal
+                Temple Staff Portal
               </Typography>
               <Typography
                 variant="caption"

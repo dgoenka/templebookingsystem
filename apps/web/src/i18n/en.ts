@@ -3,7 +3,7 @@
  */
 export const enTranslations = {
   app: {
-    title: 'Temple Garba Booking',
+    title: 'Temple Events',
     subtitle: 'Navratri Pass & Door Check-In',
     navBook: 'Book Passes',
     navVolunteer: 'Volunteer Door List',
