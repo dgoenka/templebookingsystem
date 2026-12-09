@@ -587,14 +587,21 @@ export function VolunteerDoorBoard({
 
                                 if (isFullyDelivered) {
                                   return (
-                                    <Chip
+                                    <Button
                                       key={prod.id}
                                       size="small"
-                                      color="success"
                                       variant="outlined"
-                                      icon={<CheckCircleIcon />}
-                                      label={`${prod.name} Delivered (${deliveredQty}/${qty})`}
-                                    />
+                                      color="success"
+                                      startIcon={<CheckCircleIcon />}
+                                      tabIndex={-1}
+                                      sx={{
+                                        width: { xs: '100%', md: 'auto' },
+                                        whiteSpace: 'nowrap',
+                                        pointerEvents: 'none',
+                                      }}
+                                    >
+                                      {prod.name} Delivered ({deliveredQty}/{qty})
+                                    </Button>
                                   );
                                 }
 
