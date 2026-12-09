@@ -126,6 +126,32 @@ export const staffApi = {
     });
   },
 
+  async uploadEventImage(file: File): Promise<{ url: string }> {
+    const token = getStoredToken();
+    const body = new FormData();
+    body.append('file', file);
+    const response = await fetch(`${API_BASE}/config/events/upload-image`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body,
+    });
+    if (!response.ok) {
+      let errorMessage = `Upload failed (${response.status})`;
+      try {
+        const data = (await response.json()) as { message?: string | string[] };
+        if (Array.isArray(data.message)) {
+          errorMessage = data.message.join(', ');
+        } else if (data.message) {
+          errorMessage = data.message;
+        }
+      } catch {
+        // Ignore parse failures
+      }
+      throw new Error(errorMessage);
+    }
+    return (await response.json()) as { url: string };
+  },
+
   toggleDayCheckIn(
     eventId: string,
     dayId: string,

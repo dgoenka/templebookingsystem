@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as crypto from 'node:crypto';
 import { Repository } from 'typeorm';
@@ -48,10 +49,36 @@ function slugifyEventName(name: string): string {
  */
 @Injectable()
 export class FestivalConfigService {
+  private readonly webPortalUrl: string;
+  private readonly apiPublicUrl: string;
+
   constructor(
     @InjectRepository(FestivalConfigEntity)
     private readonly configRepo: Repository<FestivalConfigEntity>,
-  ) {}
+    private readonly envConfig: ConfigService,
+  ) {
+    this.webPortalUrl =
+      this.envConfig.get<string>('WEB_PORTAL_URL')?.trim()?.replace(/\/+$/, '') ||
+      'http://localhost:5173';
+    this.apiPublicUrl =
+      this.envConfig.get<string>('API_PUBLIC_URL')?.trim()?.replace(/\/+$/, '') ||
+      `http://localhost:${this.envConfig.get<string>('API_PORT', '3001')}`;
+  }
+
+  private toAbsoluteImageUrl(url?: string): string {
+    const trimmed = url?.trim();
+    if (!trimmed) {
+      return `${this.webPortalUrl}/images/garba-hero.jpg`;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+    if (trimmed.startsWith('/api/')) {
+      return `${this.apiPublicUrl}${trimmed}`;
+    }
+    const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    return `${this.webPortalUrl}${normalizedPath}`;
+  }
 
   /**
    * Returns the primary/default festival configuration, creating or backfilling
@@ -82,12 +109,22 @@ export class FestivalConfigService {
         first.description = DEFAULT_GARBA_DESCRIPTION;
         dirty = true;
       }
-      if (!first.heroImageUrl) {
-        first.heroImageUrl = '/images/garba-hero.jpg';
+      const absHero = this.toAbsoluteImageUrl(first.heroImageUrl || '/images/garba-hero.jpg');
+      if (first.heroImageUrl !== absHero) {
+        first.heroImageUrl = absHero;
         dirty = true;
       }
-      if (!first.galleryImageUrls || first.galleryImageUrls.length === 0) {
-        first.galleryImageUrls = ['/images/garba-hero.jpg', '/images/garba-dandiya.jpg'];
+      const rawGallery =
+        first.galleryImageUrls && first.galleryImageUrls.length > 0
+          ? first.galleryImageUrls
+          : ['/images/garba-hero.jpg', '/images/garba-dandiya.jpg'];
+      const absGallery = rawGallery.map((u) => this.toAbsoluteImageUrl(u));
+      if (
+        !first.galleryImageUrls ||
+        first.galleryImageUrls.length !== absGallery.length ||
+        absGallery.some((u, i) => first.galleryImageUrls?.[i] !== u)
+      ) {
+        first.galleryImageUrls = absGallery;
         dirty = true;
       }
       if (!first.addonLabel) {
@@ -141,8 +178,11 @@ export class FestivalConfigService {
       tagline: DEFAULT_GARBA_TAGLINE,
       shortTagline: '9 Nights of Garba',
       description: DEFAULT_GARBA_DESCRIPTION,
-      heroImageUrl: '/images/garba-hero.jpg',
-      galleryImageUrls: ['/images/garba-hero.jpg', '/images/garba-dandiya.jpg'],
+      heroImageUrl: this.toAbsoluteImageUrl('/images/garba-hero.jpg'),
+      galleryImageUrls: [
+        this.toAbsoluteImageUrl('/images/garba-hero.jpg'),
+        this.toAbsoluteImageUrl('/images/garba-dandiya.jpg'),
+      ],
       addonLabel: 'Dandiya Sticks',
       products: [
         {
@@ -210,11 +250,11 @@ export class FestivalConfigService {
       tagline: dto.tagline?.trim() || '',
       shortTagline: dto.shortTagline?.trim() || '',
       description: dto.description?.trim() || '',
-      heroImageUrl: dto.heroImageUrl?.trim() || '/images/garba-hero.jpg',
+      heroImageUrl: this.toAbsoluteImageUrl(dto.heroImageUrl),
       galleryImageUrls:
         dto.galleryImageUrls && dto.galleryImageUrls.length > 0
-          ? dto.galleryImageUrls
-          : ['/images/garba-hero.jpg'],
+          ? dto.galleryImageUrls.map((u) => this.toAbsoluteImageUrl(u))
+          : [this.toAbsoluteImageUrl('/images/garba-hero.jpg')],
       addonLabel: dto.products?.[0]?.name?.trim() || dto.addonLabel?.trim() || 'Add-On Pair',
       products:
         dto.products && dto.products.length > 0
@@ -262,6 +302,12 @@ export class FestivalConfigService {
   async updateConfig(dto: UpdateFestivalConfigDto): Promise<FestivalPricingConfig> {
     const current = await this.getActiveConfig();
     const merged = this.configRepo.merge(current as FestivalConfigEntity, dto);
+    if (merged.heroImageUrl) {
+      merged.heroImageUrl = this.toAbsoluteImageUrl(merged.heroImageUrl);
+    }
+    if (merged.galleryImageUrls) {
+      merged.galleryImageUrls = merged.galleryImageUrls.map((u) => this.toAbsoluteImageUrl(u));
+    }
     return this.configRepo.save(merged);
   }
 
@@ -271,6 +317,12 @@ export class FestivalConfigService {
       throw new NotFoundException(`Event ${id} not found`);
     }
     const merged = this.configRepo.merge(existing, dto);
+    if (merged.heroImageUrl) {
+      merged.heroImageUrl = this.toAbsoluteImageUrl(merged.heroImageUrl);
+    }
+    if (merged.galleryImageUrls) {
+      merged.galleryImageUrls = merged.galleryImageUrls.map((u) => this.toAbsoluteImageUrl(u));
+    }
     if (merged.products && merged.products.length > 0) {
       merged.addonLabel = merged.products[0].name;
       merged.dandiyaStickPrice = merged.products[0].price;

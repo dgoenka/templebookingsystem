@@ -20,6 +20,7 @@ import {
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
 import {
@@ -32,6 +33,7 @@ import {
   type SupportedLocale,
 } from '@garba/shared';
 import { useState } from 'react';
+import { staffApi } from '../../services/staffApi';
 
 export interface AdminConfigFormProps {
   config: FestivalPricingConfig;
@@ -48,6 +50,8 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
     products: getEventProducts(config),
   }));
   const [saving, setSaving] = useState(false);
+  const [uploadingHero, setUploadingHero] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeLocale, setActiveLocale] = useState<SupportedLocale>(
@@ -140,6 +144,41 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
       ...prev,
       festivalDays: prev.festivalDays.filter((_, idx) => idx !== index),
     }));
+  };
+
+  const handleHeroFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setError(null);
+      setUploadingHero(true);
+      const { url } = await staffApi.uploadEventImage(file);
+      setForm((p) => ({ ...p, heroImageUrl: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload hero image');
+    } finally {
+      setUploadingHero(false);
+    }
+  };
+
+  const handleGalleryFilesSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    try {
+      setError(null);
+      setUploadingGallery(true);
+      const uploaded = await Promise.all(files.map((f) => staffApi.uploadEventImage(f)));
+      setForm((p) => ({
+        ...p,
+        galleryImageUrls: [...(p.galleryImageUrls ?? []), ...uploaded.map((u) => u.url)],
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload gallery image');
+    } finally {
+      setUploadingGallery(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -236,28 +275,102 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
               </Grid>
 
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  fullWidth
-                  label="Hero Image URL"
-                  value={form.heroImageUrl ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, heroImageUrl: e.target.value }))}
-                />
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1} alignItems="flex-start">
+                    <TextField
+                      fullWidth
+                      label="Hero Image URL"
+                      placeholder="https://..."
+                      helperText="Recommended: 16:9 widescreen (e.g., 1600×900 px or 1200×675 px). Enter an absolute URL or upload."
+                      value={form.heroImageUrl ?? ''}
+                      onChange={(e) => setForm((p) => ({ ...p, heroImageUrl: e.target.value }))}
+                    />
+                    <Button
+                      component="label"
+                      variant="outlined"
+                      startIcon={<CloudUploadIcon />}
+                      disabled={uploadingHero}
+                      sx={{ whiteSpace: 'nowrap', mt: 0.5, flexShrink: 0 }}
+                    >
+                      {uploadingHero ? 'Uploading...' : 'Upload'}
+                      <input type="file" accept="image/*" hidden onChange={handleHeroFileSelect} />
+                    </Button>
+                  </Stack>
+                  {form.heroImageUrl && (
+                    <Box
+                      component="img"
+                      src={form.heroImageUrl}
+                      alt="Hero preview"
+                      sx={{
+                        width: '100%',
+                        maxWidth: 260,
+                        height: 110,
+                        objectFit: 'cover',
+                        borderRadius: 1,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                      }}
+                    />
+                  )}
+                </Stack>
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  fullWidth
-                  label="Gallery Image URLs (comma-separated)"
-                  value={(form.galleryImageUrls ?? []).join(', ')}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      galleryImageUrls: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                />
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1} alignItems="flex-start">
+                    <TextField
+                      fullWidth
+                      label="Gallery Image URLs (comma-separated)"
+                      placeholder="https://..."
+                      helperText="Recommended: 16:10 or 4:3 landscape (e.g., 1200×750 px or 1200×900 px). Enter absolute URLs or upload."
+                      value={(form.galleryImageUrls ?? []).join(', ')}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          galleryImageUrls: e.target.value
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        }))
+                      }
+                    />
+                    <Button
+                      component="label"
+                      variant="outlined"
+                      startIcon={<CloudUploadIcon />}
+                      disabled={uploadingGallery}
+                      sx={{ whiteSpace: 'nowrap', mt: 0.5, flexShrink: 0 }}
+                    >
+                      {uploadingGallery ? 'Uploading...' : 'Upload'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        hidden
+                        onChange={handleGalleryFilesSelect}
+                      />
+                    </Button>
+                  </Stack>
+                  {(form.galleryImageUrls ?? []).length > 0 && (
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      {(form.galleryImageUrls ?? []).map((url, idx) => (
+                        <Box
+                          key={`${url}-${idx}`}
+                          component="img"
+                          src={url}
+                          alt={`Gallery ${idx + 1}`}
+                          sx={{
+                            width: 84,
+                            height: 56,
+                            objectFit: 'cover',
+                            borderRadius: 1,
+                            border: '1px solid',
+                            borderColor: 'divider',
+                          }}
+                        />
+                      ))}
+                    </Stack>
+                  )}
+                </Stack>
               </Grid>
 
               <Grid size={{ xs: 12, sm: 4 }}>

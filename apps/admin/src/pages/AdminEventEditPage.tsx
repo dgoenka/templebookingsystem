@@ -7,6 +7,10 @@ import { AdminConfigForm } from '../components/organisms/AdminConfigForm';
 import { staffApi } from '../services/staffApi';
 
 function createNewEventTemplate(): FestivalPricingConfig {
+  const webPortalUrl = (
+    import.meta.env.VITE_WEB_PORTAL_URL || 'http://localhost:5173'
+  ).replace(/\/+$/, '');
+  const defaultHero = `${webPortalUrl}/images/garba-hero.jpg`;
   return {
     id: 'new',
     slug: '',
@@ -14,8 +18,8 @@ function createNewEventTemplate(): FestivalPricingConfig {
     tagline: '',
     shortTagline: '',
     description: '',
-    heroImageUrl: '/images/garba-hero.jpg',
-    galleryImageUrls: ['/images/garba-hero.jpg'],
+    heroImageUrl: defaultHero,
+    galleryImageUrls: [defaultHero],
     addonLabel: 'Add-On Product',
     products: [
       {

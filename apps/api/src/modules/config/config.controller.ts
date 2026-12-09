@@ -1,10 +1,29 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Put,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsBoolean } from 'class-validator';
+import * as crypto from 'node:crypto';
+import * as path from 'node:path';
 import type { FestivalPricingConfig } from '@garba/shared';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { STORAGE_PROVIDER, type IStorageProvider } from '../storage/storage.interface';
 import { FestivalConfigService } from './config.service';
 import { UpdateFestivalConfigDto } from './dto/update-config.dto';
 
@@ -20,7 +39,44 @@ export class ToggleOpenDto {
 @ApiTags('Configuration')
 @Controller('config')
 export class FestivalConfigController {
-  constructor(private readonly configService: FestivalConfigService) {}
+  constructor(
+    private readonly configService: FestivalConfigService,
+    private readonly envConfig: ConfigService,
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider: IStorageProvider,
+  ) {}
+
+  @Post('events/upload-image')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('config:update')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Upload an event image and return its absolute URL' })
+  async uploadEventImage(
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<{ url: string }> {
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('Only image files are allowed');
+    }
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg';
+    const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'].includes(ext) ? ext : '.jpg';
+    const filename = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${safeExt}`;
+    await this.storageProvider.putObject(`events/${filename}`, file.buffer, file.mimetype);
+
+    const apiPublicUrl =
+      this.envConfig.get<string>('API_PUBLIC_URL')?.trim()?.replace(/\/+$/, '') ||
+      `http://localhost:${this.envConfig.get<string>('API_PORT', '3001')}`;
+    return {
+      url: `${apiPublicUrl}/api/storage/events/${filename}`,
+    };
+  }
 
   @Get()
   @ApiOperation({ summary: 'Get primary active festival configuration' })
