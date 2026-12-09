@@ -57,13 +57,13 @@ export const festivalTheme = createTheme({
     button: { fontWeight: 700, textTransform: 'none' },
   },
   shape: {
-    borderRadius: 14,
+    borderRadius: 8,
   },
   components: {
     MuiButton: {
       styleOverrides: {
         root: {
-          borderRadius: 12,
+          borderRadius: 6,
           paddingTop: 10,
           paddingBottom: 10,
         },
@@ -72,7 +72,7 @@ export const festivalTheme = createTheme({
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: 16,
+          borderRadius: 8,
           boxShadow: '0 6px 24px rgba(59, 25, 16, 0.06)',
           border: '1px solid rgba(184, 59, 29, 0.12)',
         },

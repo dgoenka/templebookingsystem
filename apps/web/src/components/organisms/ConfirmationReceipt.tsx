@@ -53,7 +53,7 @@ export function ConfirmationReceipt({
             sx={{
               px: 4,
               py: 2,
-              borderRadius: 3,
+              borderRadius: 1.5,
               bgcolor: 'rgba(184, 59, 29, 0.07)',
               border: '2px dashed',
               borderColor: 'primary.main',
@@ -71,7 +71,7 @@ export function ConfirmationReceipt({
             sx={{
               p: 1.5,
               bgcolor: '#FFFFFF',
-              borderRadius: 2.5,
+              borderRadius: 1.5,
               border: '1px solid',
               borderColor: 'divider',
               display: 'inline-flex',

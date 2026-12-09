@@ -129,7 +129,7 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
                 sx={{
                   position: 'relative',
                   width: '100%',
-                  borderRadius: 2,
+                  borderRadius: 1,
                   overflow: 'hidden',
                   bgcolor: '#000',
                   aspectRatio: '4 / 3',

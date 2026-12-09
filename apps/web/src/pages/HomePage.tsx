@@ -146,7 +146,7 @@ export function HomePage() {
         elevation={2}
         sx={{
           p: { xs: 1.75, sm: 3 },
-          borderRadius: 3,
+          borderRadius: 1.5,
           background:
             'linear-gradient(135deg, rgba(107, 29, 47, 0.96) 0%, rgba(145, 42, 62, 0.94) 65%, rgba(196, 118, 28, 0.9) 100%)',
           color: '#FFFFFF',
@@ -174,7 +174,7 @@ export function HomePage() {
                 onChange={(e) => setLookupCode(e.target.value)}
                 sx={{
                   bgcolor: '#FFFFFF',
-                  borderRadius: 1.5,
+                  borderRadius: 1,
                   '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
                 }}
               />
@@ -304,7 +304,7 @@ export function HomePage() {
               elevation={index === 0 ? 4 : 2}
               sx={{
                 overflow: 'hidden',
-                borderRadius: 4,
+                borderRadius: 1.5,
                 border: '1px solid',
                 borderColor: 'rgba(107, 29, 47, 0.14)',
                 transition: 'transform 0.2s ease, box-shadow 0.2s ease',
@@ -529,7 +529,7 @@ export function HomePage() {
                       maxWidth: 380,
                       height: 200,
                       objectFit: 'cover',
-                      borderRadius: 2.5,
+                      borderRadius: 1.5,
                       display: 'block',
                       mx: 'auto',
                     }}
@@ -582,8 +582,8 @@ export function HomePage() {
                 },
                 paper: {
                   sx: {
-                    borderTopLeftRadius: 20,
-                    borderTopRightRadius: 20,
+                    borderTopLeftRadius: 12,
+                    borderTopRightRadius: 12,
                     maxHeight: '85vh',
                     display: 'flex',
                     flexDirection: 'column',

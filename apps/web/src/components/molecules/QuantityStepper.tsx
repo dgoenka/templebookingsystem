@@ -39,7 +39,7 @@ export function QuantityStepper({
         justifyContent: 'space-between',
         py: 1.25,
         px: 1.5,
-        borderRadius: 2,
+        borderRadius: 1,
         bgcolor: value > 0 ? 'rgba(184, 59, 29, 0.05)' : 'transparent',
         border: '1px solid',
         borderColor: value > 0 ? 'primary.light' : 'divider',

@@ -31,5 +31,5 @@ export const staffTheme = createTheme({
     h6: { fontWeight: 700 },
     button: { fontWeight: 700, textTransform: 'none' },
   },
-  shape: { borderRadius: 12 },
+  shape: { borderRadius: 6 },
 });
