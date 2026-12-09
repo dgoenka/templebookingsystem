@@ -228,11 +228,11 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const goToStep = (nextStep: number) => {
     setStepWarning(null);
     if (nextStep > 0 && passMode === 'SPECIFIC_DAYS' && selectedDayIds.length === 0) {
-      setStepWarning('Select at least 1 festival day to continue.');
+      setStepWarning(t('booking.warnSelectDay'));
       return;
     }
     if (nextStep > 1 && totalSelectedPasses === 0) {
-      setStepWarning('Select at least 1 ticket (Adult, Child, or Infant) to continue.');
+      setStepWarning(t('booking.warnSelectTicket'));
       return;
     }
     setActiveStep(Math.max(0, Math.min(2, nextStep)));
@@ -272,7 +272,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       onBookingConfirmed(confirmed);
     } catch (error) {
       setErrorMessages([
-        error instanceof Error ? error.message : 'Unable to complete booking. Please try again.',
+        error instanceof Error ? error.message : t('booking.submitError'),
       ]);
     } finally {
       setSubmitting(false);
@@ -482,7 +482,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
             startIcon={<RestartAltIcon />}
             onClick={handleReset}
           >
-            Start Over
+            {t('booking.startOver')}
           </Button>
         </Box>
 
@@ -551,7 +551,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                             {t('booking.stepAllDays')}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" display="block">
-                            Full festival access across all nights
+                            {t('booking.allDaysCardSub')}
                           </Typography>
                         </Box>
                       </Box>
@@ -584,7 +584,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                             {t('booking.stepPerDay')}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" display="block">
-                            Pick individual festival nights
+                            {t('booking.specificDaysCardSub')}
                           </Typography>
                         </Box>
                       </Box>
@@ -600,7 +600,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       {passMode === 'SPECIFIC_DAYS' && (
         <Box>
           <Typography variant="subtitle2" fontWeight={700} gutterBottom>
-            Select Which Days You Will Attend
+            {t('booking.selectDaysHeading')}
           </Typography>
           <Grid container spacing={1.5}>
             {activeDays.map((day) => {
@@ -651,12 +651,12 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
         allDaysCard
       ) : selectedDays.length === 0 ? (
         <Alert severity="info">
-          Select one or more festival days in Step 1 first.
+          {t('booking.selectDaysFirst')}
         </Alert>
       ) : (
         <Stack spacing={1.5}>
           <SectionHeader
-            title="Per-Day Category Selection"
+            title={t('booking.perDayTitle')}
             subtitle={t('booking.stepPerDayDesc', {
               adults: config.familyPassAdults,
               children: config.familyPassChildren,
@@ -688,26 +688,26 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const step1Summary =
     passMode === 'ALL_DAYS'
-      ? 'All Days'
+      ? t('booking.allDaysShort')
       : selectedDays.length > 0
-        ? `${selectedDays.length} day${selectedDays.length > 1 ? 's' : ''} selected`
-        : 'Choose days';
+        ? t('booking.daysSelected', { count: selectedDays.length })
+        : t('booking.chooseDays');
 
   const step2Summary =
     totalSelectedPasses > 0
-      ? `${totalSelectedPasses} ticket${totalSelectedPasses > 1 ? 's' : ''}${selection.dandiyaPairs > 0 ? ` + ${selection.dandiyaPairs} dandiya` : ''}`
-      : 'Select counts';
+      ? `${t('booking.ticketsSelected', { count: totalSelectedPasses })}${selection.dandiyaPairs > 0 ? ` ${t('booking.dandiyaAddonShort', { count: selection.dandiyaPairs })}` : ''}`
+      : t('booking.selectCounts');
 
   const resumeAlert = resumedNotice ? (
     <Alert
       severity="info"
       action={
         <Button color="inherit" size="small" startIcon={<RestartAltIcon />} onClick={handleReset}>
-          Start Over
+          {t('booking.startOver')}
         </Button>
       }
     >
-      Resumed your saved progress for {config.festivalName}.
+      {t('booking.resumedProgress', { event: config.festivalName })}
     </Alert>
   ) : null;
 
@@ -725,19 +725,19 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
               textColor="primary"
             >
               <Tab
-                label="1. Pass & Days"
+                label={t('booking.tabPassDays')}
                 icon={activeStep > 0 ? <CheckCircleIcon fontSize="small" color="success" /> : undefined}
                 iconPosition="end"
                 sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
               />
               <Tab
-                label="2. Tickets"
+                label={t('booking.tabTickets')}
                 icon={activeStep > 1 && totalSelectedPasses > 0 ? <CheckCircleIcon fontSize="small" color="success" /> : undefined}
                 iconPosition="end"
                 sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
               />
               <Tab
-                label="3. Pay"
+                label={t('booking.tabPay')}
                 sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
               />
             </Tabs>
@@ -766,7 +766,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
             >
               <Box>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  Total
+                  {t('booking.totalShort')}
                 </Typography>
                 <Typography variant="subtitle1" fontWeight={800} color="primary.main">
                   {formatCurrency(pricing.totalAmount, pricing.currency)}
@@ -780,7 +780,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                     startIcon={<ArrowBackIcon />}
                     onClick={() => goToStep(activeStep - 1)}
                   >
-                    Back
+                    {t('booking.back')}
                   </Button>
                 )}
                 {activeStep < 2 && (
@@ -790,7 +790,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                     endIcon={<ArrowForwardIcon />}
                     onClick={() => goToStep(activeStep + 1)}
                   >
-                    Next
+                    {t('booking.next')}
                   </Button>
                 )}
               </Stack>
@@ -811,7 +811,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
                   <Typography variant="h6" fontWeight={700}>
-                    Step 1: Pass Type & Days
+                    {t('booking.step1Title')}
                   </Typography>
                   <Chip size="small" color={activeStep > 0 ? 'success' : 'default'} label={step1Summary} />
                 </Box>
@@ -825,7 +825,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                       endIcon={<ArrowForwardIcon />}
                       onClick={() => goToStep(1)}
                     >
-                      Continue to Tickets
+                      {t('booking.continueToTickets')}
                     </Button>
                   </Box>
                 </Stack>
@@ -836,7 +836,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
                   <Typography variant="h6" fontWeight={700}>
-                    Step 2: Category-Wise Ticket Counts & Dandiya
+                    {t('booking.step2Title')}
                   </Typography>
                   <Chip size="small" color={totalSelectedPasses > 0 ? 'primary' : 'default'} label={step2Summary} />
                 </Box>
@@ -846,14 +846,14 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                   {step2TicketsContent}
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(0)}>
-                      Back
+                      {t('booking.back')}
                     </Button>
                     <Button
                       variant="contained"
                       endIcon={<ArrowForwardIcon />}
                       onClick={() => goToStep(2)}
                     >
-                      Continue to Payment
+                      {t('booking.continueToPayment')}
                     </Button>
                   </Box>
                 </Stack>
@@ -864,7 +864,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
                   <Typography variant="h6" fontWeight={700}>
-                    Step 3: Total Computation, Details & Payment Method
+                    {t('booking.step3Title')}
                   </Typography>
                   <Chip
                     size="small"
@@ -879,7 +879,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                   {step3PaymentContent}
                   <Box sx={{ display: 'flex', justifyContent: 'flex-start' }}>
                     <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(1)}>
-                      Back to Tickets
+                      {t('booking.backToTickets')}
                     </Button>
                   </Box>
                 </Stack>

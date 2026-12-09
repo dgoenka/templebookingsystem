@@ -87,7 +87,7 @@ export function ConfirmationReceipt({
               includeMargin={false}
             />
             <Typography variant="caption" color="text.secondary" fontWeight={600}>
-              Gate Check-In QR
+              {t('confirmation.gateQrLabel')}
             </Typography>
           </Box>
 
@@ -106,7 +106,7 @@ export function ConfirmationReceipt({
           </Typography>
           {booking.notes && (
             <Typography variant="body2" color="text.secondary">
-              Notes: {booking.notes}
+              {t('confirmation.notesLabel')}: {booking.notes}
             </Typography>
           )}
         </Stack>

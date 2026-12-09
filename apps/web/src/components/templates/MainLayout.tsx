@@ -1,5 +1,6 @@
 import { Box, Container, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navbar } from '../organisms/Navbar';
 
 /**
@@ -14,6 +15,8 @@ export interface MainLayoutProps {
  * responsive page container, and subtle temple footer.
  */
 export function MainLayout({ children }: MainLayoutProps) {
+  const { t } = useTranslation();
+
   return (
     <Box
       sx={{
@@ -40,7 +43,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         }}
       >
         <Typography variant="caption" color="text.secondary">
-          Temple Events & Festival Portal • Online Passes & Gate Check-In
+          {t('app.footer')}
         </Typography>
       </Box>
     </Box>

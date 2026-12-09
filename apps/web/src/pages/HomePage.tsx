@@ -86,7 +86,7 @@ export function HomePage() {
         const list = await apiClient.listPublishedEvents();
         if (active) setEvents(list);
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load events');
+        if (active) setError(err instanceof Error ? err.message : t('home.loadError'));
       } finally {
         if (active) setLoading(false);
       }
@@ -104,7 +104,7 @@ export function HomePage() {
       const record = await apiClient.getBookingByCode(lookupCode);
       setConfirmedBooking(record);
     } catch (err) {
-      setLookupError(err instanceof Error ? err.message : 'Booking not found');
+      setLookupError(err instanceof Error ? err.message : t('home.bookingNotFound'));
     }
   };
 
@@ -117,7 +117,7 @@ export function HomePage() {
   }
 
   if (error || events.length === 0) {
-    return <Alert severity="error">{error ?? 'No published events available'}</Alert>;
+    return <Alert severity="error">{error ?? t('home.noEvents')}</Alert>;
   }
 
   const primaryEvent = events[0];
@@ -135,7 +135,7 @@ export function HomePage() {
           color="primary.main"
           sx={{ fontSize: { xs: '1.45rem', sm: '2.125rem' } }}
         >
-          Upcoming Temple Events & Festivals
+          {t('home.heading')}
         </Typography>
       </Box>
 
@@ -161,7 +161,7 @@ export function HomePage() {
               variant="body2"
               sx={{ color: 'rgba(255,255,255,0.86)', display: { xs: 'none', sm: 'block' } }}
             >
-              Enter your confirmation code to view your digital pass or gate receipt.
+              {t('home.lookupSubtitle')}
             </Typography>
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -241,7 +241,7 @@ export function HomePage() {
                 '&:hover': { bgcolor: '#FFE082' },
               }}
             >
-              Buy Passes
+              {t('home.buyPasses')}
             </Button>
           );
 
@@ -290,7 +290,7 @@ export function HomePage() {
               />
               {hasSavedProgress && (
                 <Chip
-                  label="Saved Progress"
+                  label={t('home.savedProgress')}
                   size="small"
                   sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
                 />
@@ -391,7 +391,7 @@ export function HomePage() {
                         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
                           {ev.tagline && <Chip label={ev.tagline} size="small" color="primary" />}
                           {hasSavedProgress && (
-                            <Chip label="Saved Progress" size="small" color="info" variant="outlined" />
+                            <Chip label={t('home.savedProgress')} size="small" color="info" variant="outlined" />
                           )}
                         </Stack>
                         <Typography variant="h4" component="h2" fontWeight={800}>
@@ -408,12 +408,12 @@ export function HomePage() {
                       icon={<CalendarMonthIcon />}
                       label={
                         activeDays.length > 0
-                          ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
+                          ? `${t('home.daysCount', { count: activeDays.length })} (${activeDays[0].date}${
                               activeDays.length > 1
                                 ? ` – ${activeDays[activeDays.length - 1].date}`
                                 : ''
                             })`
-                          : 'Dates TBD'
+                          : t('home.datesTbd')
                       }
                     />
                   </Stack>
@@ -433,7 +433,7 @@ export function HomePage() {
                           cursor: 'pointer',
                         }}
                       >
-                        Read more
+                        {t('home.readMore')}
                       </Link>
                     </Typography>
                   )}
@@ -547,7 +547,7 @@ export function HomePage() {
 
         const actionsContent = readMoreEvent ? (
           <>
-            <Button onClick={closeReadMore}>Close</Button>
+            <Button onClick={closeReadMore}>{t('home.close')}</Button>
             <Button
               component={RouterLink}
               to={`/book/${readMoreEvent.slug || readMoreEvent.id}`}
@@ -555,7 +555,7 @@ export function HomePage() {
               startIcon={<ConfirmationNumberIcon />}
               onClick={closeReadMore}
             >
-              Buy Tickets
+              {t('home.buyTickets')}
             </Button>
           </>
         ) : null;
