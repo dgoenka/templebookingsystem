@@ -318,15 +318,16 @@ export function HomePage() {
                           label={shortBadge}
                           size="small"
                           sx={{
-                            bgcolor: 'rgba(255, 213, 79, 0.92)',
-                            color: '#4A101E',
-                            fontWeight: 700,
-                            height: 'auto',
+                            bgcolor: 'rgba(255, 255, 255, 0.16)',
+                            color: '#FFFFFF',
+                            border: '1px solid rgba(255, 255, 255, 0.3)',
+                            backdropFilter: 'blur(6px)',
+                            fontWeight: 600,
+                            fontSize: { xs: '0.72rem', sm: '0.78rem' },
+                            height: { xs: 24, sm: 26 },
                             maxWidth: '100%',
-                            py: 0.25,
                             '& .MuiChip-label': {
-                              whiteSpace: 'normal',
-                              lineHeight: 1.25,
+                              px: { xs: 1, sm: 1.25 },
                             },
                           }}
                         />
