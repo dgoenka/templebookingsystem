@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminConfigPage } from './pages/AdminConfigPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { VolunteerDoorPage } from './pages/VolunteerDoorPage';
 import { VolunteersPage } from './pages/VolunteersPage';
 import { staffTheme } from './theme/staffTheme';
@@ -22,7 +23,12 @@ function StaffRouter() {
   }
 
   if (!user) {
-    return <LoginPage />;
+    return (
+      <Routes>
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="*" element={<LoginPage />} />
+      </Routes>
+    );
   }
 
   return (

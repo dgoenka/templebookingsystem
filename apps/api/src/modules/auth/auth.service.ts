@@ -18,9 +18,14 @@ import {
   type StaffRole,
   type StaffUserProfile,
 } from '@garba/shared';
+import { MailService } from '../mail/mail.service';
 import { StaffUserEntity } from './entities/staff-user.entity';
 import { hashPassword, verifyPassword } from './password.util';
 import { signStaffToken, verifyStaffToken, type StaffTokenPayload } from './token.util';
+
+function hashResetToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
 
 /**
  * Service handling staff authentication, token verification, and permission lookup.
@@ -34,6 +39,7 @@ export class AuthService {
     @InjectRepository(StaffUserEntity)
     private readonly staffRepo: Repository<StaffUserEntity>,
     private readonly configService: ConfigService,
+    private readonly mailService: MailService,
   ) {
     const configuredSecret = this.configService.get<string>('AUTH_JWT_SECRET');
     if (configuredSecret && configuredSecret.length >= 16) {
@@ -51,9 +57,11 @@ export class AuthService {
    * Authenticates a staff user by username and password, returning a signed JWT
    * and the user's permission set.
    */
-  async login(username: string, password: string): Promise<LoginResponse> {
-    const normalized = username.trim().toLowerCase();
-    const user = await this.staffRepo.findOne({ where: { username: normalized } });
+  async login(identifier: string, password: string): Promise<LoginResponse> {
+    const normalized = identifier.trim().toLowerCase();
+    const user = await this.staffRepo.findOne({
+      where: [{ email: normalized }, { username: normalized }],
+    });
 
     if (!user || !user.isActive || !verifyPassword(password, user.passwordHash)) {
       throw new UnauthorizedException('Invalid username or password');
@@ -94,22 +102,48 @@ export class AuthService {
   }
 
   /**
-   * Creates a staff account if it does not already exist (used by SeedService).
+   * Creates or transitions a staff account (used by SeedService).
+   * If a legacy non-email username exists, transitions both `username` and `email` to email format.
    */
   async ensureStaffUser(params: {
-    username: string;
+    email: string;
+    legacyUsername?: string;
     fullName: string;
     password: string;
     role: StaffRole;
   }): Promise<void> {
-    const normalized = params.username.trim().toLowerCase();
-    const exists = await this.staffRepo.exist({ where: { username: normalized } });
-    if (exists) {
+    const normalizedEmail = params.email.trim().toLowerCase();
+
+    const existingByEmail = await this.staffRepo.findOne({
+      where: [{ email: normalizedEmail }, { username: normalizedEmail }],
+    });
+    if (existingByEmail) {
+      if (!existingByEmail.email || existingByEmail.username !== normalizedEmail) {
+        existingByEmail.email = normalizedEmail;
+        existingByEmail.username = normalizedEmail;
+        await this.staffRepo.save(existingByEmail);
+      }
       return;
     }
 
+    if (params.legacyUsername) {
+      const legacy = await this.staffRepo.findOne({
+        where: { username: params.legacyUsername.trim().toLowerCase() },
+      });
+      if (legacy) {
+        legacy.username = normalizedEmail;
+        legacy.email = normalizedEmail;
+        await this.staffRepo.save(legacy);
+        this.logger.log(
+          `Transitioned legacy ${params.role} user "${params.legacyUsername}" -> "${normalizedEmail}"`,
+        );
+        return;
+      }
+    }
+
     const entity = this.staffRepo.create({
-      username: normalized,
+      username: normalizedEmail,
+      email: normalizedEmail,
       fullName: params.fullName,
       passwordHash: hashPassword(params.password),
       role: params.role,
@@ -118,7 +152,7 @@ export class AuthService {
     });
 
     await this.staffRepo.save(entity);
-    this.logger.log(`Provisioned ${params.role} staff user "${normalized}"`);
+    this.logger.log(`Provisioned ${params.role} staff user "${normalizedEmail}"`);
   }
 
   async listStaffUsers(): Promise<StaffUserProfile[]> {
@@ -137,24 +171,105 @@ export class AuthService {
       throw new BadRequestException('Role must be VOLUNTEER or SENIOR_VOLUNTEER');
     }
 
-    const normalized = params.username.trim().toLowerCase();
-    const exists = await this.staffRepo.exist({ where: { username: normalized } });
-    if (exists) {
-      throw new ConflictException(`Username "${normalized}" already exists`);
+    const normalizedEmail = (params.email || params.username || '').trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      throw new BadRequestException('A valid email address is required');
     }
 
+    const exists = await this.staffRepo.exist({
+      where: [{ email: normalizedEmail }, { username: normalizedEmail }],
+    });
+    if (exists) {
+      throw new ConflictException(`Account "${normalizedEmail}" already exists`);
+    }
+
+    const rawInviteToken = crypto.randomBytes(32).toString('hex');
+    const inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const initialPassword =
+      params.password && params.password.trim().length > 0
+        ? params.password
+        : crypto.randomBytes(24).toString('hex');
+
     const entity = this.staffRepo.create({
-      username: normalized,
+      username: normalizedEmail,
+      email: normalizedEmail,
       fullName: params.fullName.trim(),
-      passwordHash: hashPassword(params.password),
+      passwordHash: hashPassword(initialPassword),
       role: params.role,
       permissions: [...ROLE_DEFAULT_PERMISSIONS[params.role]],
       isActive: true,
+      resetTokenHash: hashResetToken(rawInviteToken),
+      resetTokenExpiresAt: inviteExpiresAt,
     });
 
     const saved = await this.staffRepo.save(entity);
-    this.logger.log(`Staff "${actor.username}" created ${params.role} "${normalized}"`);
+    this.logger.log(`Staff "${actor.email}" created ${params.role} "${normalizedEmail}"`);
+
+    const roleLabel = params.role === 'SENIOR_VOLUNTEER' ? 'Senior Volunteer' : 'Volunteer';
+    await this.mailService.sendStaffInviteEmail({
+      to: normalizedEmail,
+      fullName: saved.fullName,
+      roleLabel,
+      invitedBy: actor.fullName,
+      resetToken: rawInviteToken,
+    });
+
     return saved.toProfile();
+  }
+
+  async requestPasswordReset(email: string): Promise<{ ok: true; message: string }> {
+    const normalized = email.trim().toLowerCase();
+    const user = await this.staffRepo.findOne({
+      where: [{ email: normalized }, { username: normalized }],
+    });
+
+    if (user && user.isActive) {
+      const targetEmail = user.email || user.username;
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      user.resetTokenHash = hashResetToken(rawToken);
+      user.resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      await this.staffRepo.save(user);
+
+      await this.mailService.sendPasswordResetEmail({
+        to: targetEmail,
+        fullName: user.fullName,
+        resetToken: rawToken,
+      });
+    }
+
+    return {
+      ok: true,
+      message: 'If an account with that email exists, a password recovery email has been sent.',
+    };
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<{ ok: true; message: string }> {
+    const trimmedToken = token.trim();
+    if (!trimmedToken) {
+      throw new BadRequestException('Reset token is required.');
+    }
+
+    const tokenHash = hashResetToken(trimmedToken);
+    const user = await this.staffRepo.findOne({ where: { resetTokenHash: tokenHash } });
+    if (
+      !user ||
+      !user.isActive ||
+      !user.resetTokenExpiresAt ||
+      user.resetTokenExpiresAt.getTime() < Date.now()
+    ) {
+      throw new BadRequestException('Reset link is invalid or has expired.');
+    }
+
+    user.passwordHash = hashPassword(newPassword);
+    user.resetTokenHash = null;
+    user.resetTokenExpiresAt = null;
+    await this.staffRepo.save(user);
+
+    this.logger.log(`Password updated via recovery/invite token for "${user.email || user.username}"`);
+    return {
+      ok: true,
+      message: 'Password updated successfully. You can now sign in.',
+    };
   }
 
   async removeStaffUser(actor: StaffUserProfile, targetId: string): Promise<{ removed: true }> {

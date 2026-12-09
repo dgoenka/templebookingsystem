@@ -35,12 +35,15 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<StaffRole, readonly Permission[]> 
 };
 
 /**
- * Payload for adding a volunteer or senior volunteer account.
+ * Payload for adding/inviting a volunteer or senior volunteer account.
  */
 export interface CreateStaffUserPayload {
-  username: string;
+  email: string;
+  /** Optional username (defaults to normalized email). */
+  username?: string;
   fullName: string;
-  password: string;
+  /** Optional initial password; if omitted, user sets it via the invite email link. */
+  password?: string;
   role: Extract<StaffRole, 'VOLUNTEER' | 'SENIOR_VOLUNTEER'>;
 }
 
@@ -50,9 +53,25 @@ export interface CreateStaffUserPayload {
 export interface StaffUserProfile {
   id: string;
   username: string;
+  email: string;
   fullName: string;
   role: StaffRole;
   permissions: Permission[];
+}
+
+/**
+ * Request payload for initiating a forgot-password recovery email.
+ */
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+/**
+ * Request payload for completing a password reset or invite activation.
+ */
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
 }
 
 /**

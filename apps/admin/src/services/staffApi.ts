@@ -67,6 +67,20 @@ export const staffApi = {
     });
   },
 
+  forgotPassword(email: string): Promise<{ ok: true; message: string }> {
+    return request<{ ok: true; message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resetPassword(token: string, newPassword: string): Promise<{ ok: true; message: string }> {
+    return request<{ ok: true; message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    });
+  },
+
   getMe(): Promise<StaffUserProfile> {
     return request<StaffUserProfile>('/auth/me');
   },

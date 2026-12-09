@@ -6,31 +6,42 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsIn, IsString, MinLength } from 'class-validator';
-import type { CreateStaffUserPayload, LoginResponse, StaffUserProfile } from '@garba/shared';
+import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import type {
+  CreateStaffUserPayload,
+  ForgotPasswordPayload,
+  LoginResponse,
+  ResetPasswordPayload,
+  StaffUserProfile,
+} from '@garba/shared';
 import { AuthService } from './auth.service';
 import { RequirePermissions } from './decorators/require-permissions.decorator';
 import { JwtAuthGuard, type AuthenticatedRequest } from './guards/auth.guard';
 import { PermissionsGuard } from './guards/permissions.guard';
 
 /**
- * DTO for creating a volunteer or senior volunteer account.
+ * DTO for creating/inviting a volunteer or senior volunteer account.
  */
 export class CreateStaffUserDto implements CreateStaffUserPayload {
-  @ApiProperty({ example: 'seva1' })
+  @ApiProperty({ example: 'seva@templeevents.local' })
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ required: false, example: 'seva@templeevents.local' })
+  @IsOptional()
   @IsString()
-  @MinLength(2)
-  username: string;
+  username?: string;
 
   @ApiProperty({ example: 'Seva Volunteer' })
   @IsString()
   @MinLength(2)
   fullName: string;
 
-  @ApiProperty({ example: '********' })
+  @ApiProperty({ required: false, example: '********' })
+  @IsOptional()
   @IsString()
   @MinLength(4)
-  password: string;
+  password?: string;
 
   @ApiProperty({ enum: ['VOLUNTEER', 'SENIOR_VOLUNTEER'] })
   @IsIn(['VOLUNTEER', 'SENIOR_VOLUNTEER'])
@@ -38,10 +49,10 @@ export class CreateStaffUserDto implements CreateStaffUserPayload {
 }
 
 /**
- * DTO for staff login credentials.
+ * DTO for staff login credentials (accepts email or legacy username).
  */
 export class LoginDto {
-  @ApiProperty({ example: 'admin' })
+  @ApiProperty({ example: 'admin@templeevents.local' })
   @IsString()
   @MinLength(2)
   username: string;
@@ -50,6 +61,30 @@ export class LoginDto {
   @IsString()
   @MinLength(4)
   password: string;
+}
+
+/**
+ * DTO for requesting a forgot-password recovery email.
+ */
+export class ForgotPasswordDto implements ForgotPasswordPayload {
+  @ApiProperty({ example: 'admin@templeevents.local' })
+  @IsEmail()
+  email: string;
+}
+
+/**
+ * DTO for setting a new password via an invite or recovery token.
+ */
+export class ResetPasswordDto implements ResetPasswordPayload {
+  @ApiProperty()
+  @IsString()
+  @MinLength(10)
+  token: string;
+
+  @ApiProperty({ example: 'newStrongPassword' })
+  @IsString()
+  @MinLength(4)
+  newPassword: string;
 }
 
 /**
@@ -69,6 +104,24 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Invalid credentials.' })
   async login(@Body() dto: LoginDto): Promise<LoginResponse> {
     return this.authService.login(dto.username, dto.password);
+  }
+
+  /**
+   * Sends a password recovery email if an active staff account matches.
+   */
+  @Post('forgot-password')
+  @ApiOperation({ summary: 'Send password recovery email' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ ok: true; message: string }> {
+    return this.authService.requestPasswordReset(dto.email);
+  }
+
+  /**
+   * Completes password reset or invite account activation using a token.
+   */
+  @Post('reset-password')
+  @ApiOperation({ summary: 'Reset password using invite or recovery token' })
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ ok: true; message: string }> {
+    return this.authService.resetPassword(dto.token, dto.newPassword);
   }
 
   /**

@@ -40,7 +40,7 @@ export function VolunteersPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState('');
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<CreateStaffUserPayload['role']>('VOLUNTEER');
   const [submitting, setSubmitting] = useState(false);
@@ -65,21 +65,23 @@ export function VolunteersPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!fullName.trim() || !username.trim() || !password) {
-      setError('Full name, username, and password are required.');
+    if (!fullName.trim() || !email.trim()) {
+      setError('Full name and email address are required.');
       return;
     }
     try {
       setSubmitting(true);
       const created = await staffApi.createStaffUser({
         fullName: fullName.trim(),
-        username: username.trim().toLowerCase(),
-        password,
+        email: email.trim().toLowerCase(),
+        password: password.trim() || undefined,
         role,
       });
-      setSuccess(`Added ${created.fullName} (@${created.username}) as ${ROLE_LABELS[created.role].label}.`);
+      setSuccess(
+        `Invited ${created.fullName} (${created.email}) as ${ROLE_LABELS[created.role].label}. An invite email has been sent.`,
+      );
       setFullName('');
-      setUsername('');
+      setEmail('');
       setPassword('');
       setRole('VOLUNTEER');
       await fetchStaff();
@@ -95,7 +97,7 @@ export function VolunteersPage() {
     setSuccess(null);
     try {
       await staffApi.removeStaffUser(member.id);
-      setSuccess(`Removed ${member.fullName} (@${member.username}).`);
+      setSuccess(`Removed ${member.fullName} (${member.email || member.username}).`);
       await fetchStaff();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to remove volunteer');
@@ -141,23 +143,25 @@ export function VolunteersPage() {
                   onChange={(e) => setFullName(e.target.value)}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <TextField
                   required
                   fullWidth
                   size="small"
-                  label="Username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  type="email"
+                  label="Email Address"
+                  placeholder="volunteer@templeevents.local"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
                 <TextField
-                  required
                   fullWidth
                   size="small"
                   type="password"
-                  label="Password"
+                  label="Password (Optional)"
+                  placeholder="Invite email sent"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -221,7 +225,7 @@ export function VolunteersPage() {
                         {member.fullName}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        @{member.username}
+                        {member.email || member.username}
                       </Typography>
                     </Box>
 

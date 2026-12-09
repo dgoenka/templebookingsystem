@@ -9,6 +9,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { FestivalConfigModule } from './modules/config/config.module';
 import { FestivalConfigEntity } from './modules/config/entities/festival-config.entity';
 import { BookingEntity } from './modules/bookings/entities/booking.entity';
+import { MailModule } from './modules/mail/mail.module';
 import { SeedModule } from './modules/seed/seed.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { VolunteersModule } from './modules/volunteers/volunteers.module';
@@ -47,6 +48,7 @@ export class HealthController {
       }),
     }),
     AuthModule,
+    MailModule,
     StorageModule,
     FestivalConfigModule,
     BookingsModule,

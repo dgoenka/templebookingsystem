@@ -30,9 +30,11 @@ export class SeedService implements OnApplicationBootstrap {
     const config = await this.configService.getActiveConfig();
 
     const adminPassword = this.envConfig.get<string>('SEED_ADMIN_PASSWORD');
+    const adminEmail = this.envConfig.get<string>('SEED_ADMIN_EMAIL', 'admin@templeevents.local');
     if (adminPassword) {
       await this.authService.ensureStaffUser({
-        username: 'admin',
+        email: adminEmail,
+        legacyUsername: 'admin',
         fullName: 'Temple Festival Admin',
         password: adminPassword,
         role: 'ADMIN',
@@ -42,9 +44,14 @@ export class SeedService implements OnApplicationBootstrap {
     }
 
     const volunteerPassword = this.envConfig.get<string>('SEED_VOLUNTEER_PASSWORD');
+    const volunteerEmail = this.envConfig.get<string>(
+      'SEED_VOLUNTEER_EMAIL',
+      'volunteer@templeevents.local',
+    );
     if (volunteerPassword) {
       await this.authService.ensureStaffUser({
-        username: 'volunteer',
+        email: volunteerEmail,
+        legacyUsername: 'volunteer',
         fullName: 'Door Check-In Volunteer',
         password: volunteerPassword,
         role: 'VOLUNTEER',
@@ -55,9 +62,14 @@ export class SeedService implements OnApplicationBootstrap {
 
     const seniorVolunteerPassword =
       this.envConfig.get<string>('SEED_SENIOR_VOLUNTEER_PASSWORD') || volunteerPassword;
+    const seniorVolunteerEmail = this.envConfig.get<string>(
+      'SEED_SENIOR_VOLUNTEER_EMAIL',
+      'senior.volunteer@templeevents.local',
+    );
     if (seniorVolunteerPassword) {
       await this.authService.ensureStaffUser({
-        username: 'senior_volunteer',
+        email: seniorVolunteerEmail,
+        legacyUsername: 'senior_volunteer',
         fullName: 'Senior Gate Lead',
         password: seniorVolunteerPassword,
         role: 'SENIOR_VOLUNTEER',

@@ -11,14 +11,24 @@ export class StaffUserEntity {
   id: string;
 
   @Index({ unique: true })
-  @Column({ type: 'varchar', length: 64 })
+  @Column({ type: 'varchar', length: 160 })
   username: string;
+
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 160, nullable: true })
+  email?: string | null;
 
   @Column({ type: 'varchar', length: 120 })
   fullName: string;
 
   @Column({ type: 'varchar', length: 255 })
   passwordHash: string;
+
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  resetTokenHash?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  resetTokenExpiresAt?: Date | null;
 
   @Column({ type: 'varchar', length: 32, default: 'VOLUNTEER' })
   role: StaffRole;
@@ -42,6 +52,7 @@ export class StaffUserEntity {
     return {
       id: this.id,
       username: this.username,
+      email: this.email || this.username,
       fullName: this.fullName,
       role: this.role,
       permissions: this.permissions,
