@@ -1,5 +1,5 @@
 import { FormControl, InputLabel, MenuItem, Select, type SelectChangeEvent } from '@mui/material';
-import TranslateIcon from '@mui/icons-material/Translate';
+import LanguageIcon from '@mui/icons-material/Language';
 import { SUPPORTED_LOCALES } from '@garba/shared';
 import { useTranslation } from 'react-i18next';
 
@@ -36,7 +36,7 @@ export function LanguageSelector() {
             </>
           );
         }}
-        startAdornment={<TranslateIcon fontSize="small" sx={{ mr: { xs: 0.5, sm: 1 }, opacity: 0.85 }} />}
+        startAdornment={<LanguageIcon fontSize="small" sx={{ mr: { xs: 0.5, sm: 1 }, opacity: 0.85 }} />}
         sx={{
           bgcolor: 'rgba(255,255,255,0.14)',
           color: 'inherit',
