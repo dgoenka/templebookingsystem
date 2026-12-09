@@ -126,7 +126,7 @@ export function HomePage() {
     : primaryEvent;
 
   return (
-    <Stack spacing={{ xs: 2, sm: 3.5 }}>
+    <Stack spacing={{ xs: 1.5, sm: 3.5 }}>
       <Box>
         <Typography
           variant="h4"
@@ -213,7 +213,7 @@ export function HomePage() {
       )}
 
       {/* Events List */}
-      <Stack spacing={3}>
+      <Stack spacing={{ xs: 1.75, sm: 3 }}>
         {events.map((ev, index) => {
           const activeDays = ev.festivalDays.filter((d) => d.isActive);
           const synopsis = ev.description ? buildSynopsis(ev.description) : null;
@@ -344,8 +344,8 @@ export function HomePage() {
                 </Box>
               )}
 
-              <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
-                <Stack spacing={2.5}>
+              <CardContent sx={{ p: { xs: 1.75, sm: 4 } }}>
+                <Stack spacing={{ xs: 1.25, sm: 2.5 }}>
                   {!ev.heroImageUrl && (
                     <Stack
                       direction={{ xs: 'column', sm: 'row' }}

@@ -26,7 +26,7 @@ export function MainLayout({ children }: MainLayoutProps) {
       }}
     >
       <Navbar />
-      <Container maxWidth="lg" component="main" sx={{ width: '100%', flexGrow: 1, px: { xs: 1.5, sm: 3 }, py: { xs: 2.5, sm: 4 } }}>
+      <Container maxWidth="lg" component="main" sx={{ width: '100%', flexGrow: 1, px: { xs: 1.5, sm: 3 }, py: { xs: 1.25, sm: 4 } }}>
         {children}
       </Container>
       <Box
