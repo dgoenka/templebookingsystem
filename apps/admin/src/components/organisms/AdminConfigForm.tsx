@@ -45,6 +45,14 @@ export interface AdminConfigFormProps {
   onSave: (updated: Partial<FestivalPricingConfig>) => Promise<void>;
 }
 
+function slugifyTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 /**
  * Organism allowing Admin users to configure all ticket prices, age thresholds,
  * currency, and active festival nights dynamically.
@@ -52,8 +60,12 @@ export interface AdminConfigFormProps {
 export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
   const [form, setForm] = useState<FestivalPricingConfig>(() => ({
     ...config,
+    slug: config.slug || slugifyTitle(config.festivalName),
     products: getEventProducts(config),
   }));
+  const [slugAutoSync, setSlugAutoSync] = useState<boolean>(
+    () => !config.slug || config.slug === slugifyTitle(config.festivalName),
+  );
   const [saving, setSaving] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
@@ -215,7 +227,10 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
     setSavedBanner(false);
     try {
       setSaving(true);
-      await onSave(form);
+      const finalSlug = slugifyTitle(form.slug?.trim() || form.festivalName);
+      const payload = { ...form, slug: finalSlug };
+      setForm(payload);
+      await onSave(payload);
       setSavedBanner(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save configuration');
@@ -240,15 +255,32 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   fullWidth
                   label="Event Name"
                   value={form.festivalName}
-                  onChange={(e) => setForm((p) => ({ ...p, festivalName: e.target.value }))}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setForm((p) => ({
+                      ...p,
+                      festivalName: nextName,
+                      ...(slugAutoSync ? { slug: slugifyTitle(nextName) } : {}),
+                    }));
+                  }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   label="URL Slug"
+                  helperText={slugAutoSync ? 'Auto-generated from Event Name' : 'Custom slug'}
                   value={form.slug ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val.trim()) {
+                      setSlugAutoSync(true);
+                      setForm((p) => ({ ...p, slug: slugifyTitle(p.festivalName) }));
+                    } else {
+                      setSlugAutoSync(false);
+                      setForm((p) => ({ ...p, slug: val }));
+                    }
+                  }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 2 }}>
