@@ -53,6 +53,19 @@ function buildSynopsis(description: string, maxLength = MAX_SYNOPSIS_LENGTH): {
   return { text: `${trimmed}...`, isTruncated: true };
 }
 
+function formatEventDatesLabel(
+  ev: FestivalPricingConfig,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const activeDays = ev.festivalDays.filter((d) => d.isActive);
+  if (activeDays.length === 0) return t('home.datesTbd');
+  const range =
+    activeDays.length > 1
+      ? `${activeDays[0].date} – ${activeDays[activeDays.length - 1].date}`
+      : activeDays[0].date;
+  return `${t('home.daysCount', { count: activeDays.length })} (${range})`;
+}
+
 /**
  * Customer-facing landing homepage:
  * 1. Prominent booking lookup at the top.
@@ -254,7 +267,6 @@ export function HomePage() {
       {/* Events List */}
       <Stack spacing={{ xs: 1.75, sm: 3 }}>
         {events.map((ev, index) => {
-          const activeDays = ev.festivalDays.filter((d) => d.isActive);
           const synopsis = ev.description ? buildSynopsis(ev.description) : null;
           const hasSavedProgress = hasMeaningfulBookingProgress(loadBookingProgress(ev.id));
 
@@ -445,15 +457,7 @@ export function HomePage() {
                     <Chip
                       size="small"
                       icon={<CalendarMonthIcon />}
-                      label={
-                        activeDays.length > 0
-                          ? `${t('home.daysCount', { count: activeDays.length })} (${activeDays[0].date}${
-                              activeDays.length > 1
-                                ? ` – ${activeDays[activeDays.length - 1].date}`
-                                : ''
-                            })`
-                          : t('home.datesTbd')
-                      }
+                      label={formatEventDatesLabel(ev, t)}
                     />
                   </Stack>
 
@@ -555,6 +559,13 @@ export function HomePage() {
 
         const bodyContent = readMoreEvent ? (
           <Stack spacing={2}>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Chip
+                size="small"
+                icon={<CalendarMonthIcon />}
+                label={formatEventDatesLabel(readMoreEvent, t)}
+              />
+            </Stack>
             {modalGallery.length > 0 && (
               <Stack spacing={1.5} alignItems="center">
                 {modalGallery.map((imgUrl, gIdx) => (
