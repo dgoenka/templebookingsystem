@@ -132,9 +132,6 @@ export function HomePage() {
         <Typography variant="h4" component="h1" fontWeight={800} color="primary.main">
           Upcoming Temple Events & Festivals
         </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Reserve passes online, pick your nights, and breeze through temple gate check-in.
-        </Typography>
       </Box>
 
       {/* Top Quick Booking Search */}
