@@ -11,7 +11,7 @@ export class StaffUserEntity {
   id: string;
 
   @Index({ unique: true })
-  @Column({ type: 'varchar', length: 160 })
+  @Column({ type: 'varchar', length: 64 })
   username: string;
 
   @Index({ unique: true })
