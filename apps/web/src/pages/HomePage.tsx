@@ -33,7 +33,7 @@ import {
   type BookingRecord,
   type FestivalPricingConfig,
 } from '@garba/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { QrScannerDialog } from '../components/molecules/QrScannerDialog';
@@ -121,14 +121,48 @@ export function HomePage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [readMoreEvent, setReadMoreEvent] = useState<FestivalPricingConfig | null>(null);
   const [readMoreOpen, setReadMoreOpen] = useState(false);
+  const [drawerDragY, setDrawerDragY] = useState(0);
+  const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
+  const dragStartYRef = useRef<number | null>(null);
 
   const openReadMore = (ev: FestivalPricingConfig) => {
+    setDrawerDragY(0);
+    setIsDraggingDrawer(false);
     setReadMoreEvent(ev);
     setReadMoreOpen(true);
   };
 
   const closeReadMore = () => {
+    setIsDraggingDrawer(false);
+    setDrawerDragY(0);
     setReadMoreOpen(false);
+  };
+
+  const handleDrawerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    dragStartYRef.current = e.clientY;
+    setIsDraggingDrawer(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleDrawerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartYRef.current === null) return;
+    const delta = Math.max(0, e.clientY - dragStartYRef.current);
+    setDrawerDragY(delta);
+  };
+
+  const handleDrawerPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartYRef.current === null) return;
+    const delta = Math.max(0, e.clientY - dragStartYRef.current);
+    dragStartYRef.current = null;
+    setIsDraggingDrawer(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (delta > 80 || delta < 4) {
+      closeReadMore();
+    } else {
+      setDrawerDragY(0);
+    }
   };
 
   useEffect(() => {
@@ -663,7 +697,11 @@ export function HomePage() {
                   enter: 'cubic-bezier(0.22, 1, 0.36, 1)',
                   exit: 'cubic-bezier(0.4, 0, 0.2, 1)',
                 },
-                onExited: () => setReadMoreEvent(null),
+                onExited: () => {
+                  setDrawerDragY(0);
+                  setIsDraggingDrawer(false);
+                  setReadMoreEvent(null);
+                },
               }}
               slotProps={{
                 backdrop: {
@@ -678,17 +716,37 @@ export function HomePage() {
                     maxHeight: '85vh',
                     display: 'flex',
                     flexDirection: 'column',
+                    transform: drawerDragY > 0 ? `translateY(${drawerDragY}px) !important` : undefined,
+                    transition: isDraggingDrawer
+                      ? 'none !important'
+                      : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                   },
                 },
               }}
             >
-              <Box sx={{ pt: 1.25, pb: 0.5, display: 'flex', justifyContent: 'center' }}>
+              <Box
+                role="button"
+                aria-label="Drag down or tap to close"
+                onPointerDown={handleDrawerPointerDown}
+                onPointerMove={handleDrawerPointerMove}
+                onPointerUp={handleDrawerPointerEnd}
+                onPointerCancel={handleDrawerPointerEnd}
+                sx={{
+                  pt: 1.5,
+                  pb: 1,
+                  display: 'flex',
+                  justifyContent: 'center',
+                  touchAction: 'none',
+                  cursor: isDraggingDrawer ? 'grabbing' : 'grab',
+                  userSelect: 'none',
+                }}
+              >
                 <Box
                   sx={{
-                    width: 40,
-                    height: 4,
-                    borderRadius: 2,
-                    bgcolor: 'rgba(0, 0, 0, 0.2)',
+                    width: 44,
+                    height: 5,
+                    borderRadius: 3,
+                    bgcolor: 'rgba(0, 0, 0, 0.25)',
                   }}
                 />
               </Box>
