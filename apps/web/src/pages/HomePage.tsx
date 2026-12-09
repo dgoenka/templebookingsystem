@@ -301,7 +301,7 @@ export function HomePage() {
                       sx={{
                         display: 'flex',
                         flexDirection: 'row',
-                        alignItems: 'center',
+                        alignItems: 'flex-start',
                         justifyContent: 'space-between',
                         gap: 1.5,
                         width: '100%',
@@ -310,6 +310,7 @@ export function HomePage() {
                       <Stack
                         direction="row"
                         spacing={0.75}
+                        alignItems="flex-start"
                         flexWrap="wrap"
                         useFlexGap
                         sx={{ minWidth: 0, flex: 1 }}
@@ -328,6 +329,9 @@ export function HomePage() {
                             maxWidth: '100%',
                             '& .MuiChip-label': {
                               px: { xs: 1, sm: 1.25 },
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
                             },
                           }}
                         />
