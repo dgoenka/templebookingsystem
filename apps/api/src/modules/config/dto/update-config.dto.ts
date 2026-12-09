@@ -46,6 +46,24 @@ export class FestivalDayDto implements FestivalDay {
   @IsOptional()
   @IsString()
   openedAt?: string;
+
+  @ApiPropertyOptional({ example: 15 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  adultPrice?: number;
+
+  @ApiPropertyOptional({ example: 8 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  childPrice?: number;
+
+  @ApiPropertyOptional({ example: 40 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  familyPassPrice?: number;
 }
 
 /**
@@ -177,6 +195,11 @@ export class UpdateFestivalConfigDto {
   @IsNumber()
   @Min(0)
   dayPassChildPrice?: number;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  allDaysEnabled?: boolean;
 
   @ApiPropertyOptional({ example: 60 })
   @IsOptional()

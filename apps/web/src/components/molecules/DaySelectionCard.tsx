@@ -28,8 +28,15 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
   const totalGuests = selection.adults + selection.children + selection.infants;
   const [expanded, setExpanded] = useState(totalGuests > 0);
 
+  const dayAdultPrice = day.adultPrice ?? config.dayPassAdultPrice;
+  const dayChildPrice = day.childPrice ?? config.dayPassChildPrice;
+  const dayFamilyPassPrice = day.familyPassPrice ?? config.familyPassPrice;
+  const regularBundleCost =
+    config.familyPassAdults * dayAdultPrice + config.familyPassChildren * dayChildPrice;
   const familyBundles =
-    config.familyPassAdults > 0 && config.familyPassChildren > 0
+    config.familyPassAdults > 0 &&
+    config.familyPassChildren > 0 &&
+    dayFamilyPassPrice < regularBundleCost
       ? Math.min(
           Math.floor(selection.adults / config.familyPassAdults),
           Math.floor(selection.children / config.familyPassChildren),
@@ -101,7 +108,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             <QuantityStepper
               label={t('booking.adultLabel', { minAge: config.adultMinAge })}
               caption={t('booking.perPersonDay', {
-                price: formatCurrency(config.dayPassAdultPrice, config.currency),
+                price: formatCurrency(dayAdultPrice, config.currency),
               })}
               value={selection.adults}
               onChange={(adults) => onChange({ ...selection, adults })}
@@ -112,7 +119,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
                 maxAge: config.adultMinAge - 1,
               })}
               caption={t('booking.perPersonDay', {
-                price: formatCurrency(config.dayPassChildPrice, config.currency),
+                price: formatCurrency(dayChildPrice, config.currency),
               })}
               value={selection.children}
               onChange={(children) => onChange({ ...selection, children })}

@@ -85,6 +85,16 @@ export function validateBookingPayload(
     });
   }
 
+  if (
+    config.allDaysEnabled === false &&
+    (selection.allDaysAdults > 0 || selection.allDaysChildren > 0 || selection.allDaysInfants > 0)
+  ) {
+    issues.push({
+      field: 'selection.allDays',
+      messageKey: 'validation.allDaysDisabled',
+    });
+  }
+
   const validDayIds = new Set(config.festivalDays.filter((d) => d.isActive).map((d) => d.id));
   for (const day of selection.daySelections ?? []) {
     if ((day.adults > 0 || day.children > 0 || day.infants > 0) && !validDayIds.has(day.dayId)) {

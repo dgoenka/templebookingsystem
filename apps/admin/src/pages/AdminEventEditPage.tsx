@@ -37,6 +37,7 @@ function createNewEventTemplate(): FestivalPricingConfig {
     payerMinAge: 18,
     dayPassAdultPrice: 15,
     dayPassChildPrice: 8,
+    allDaysEnabled: true,
     allDaysAdultPrice: 50,
     allDaysChildPrice: 25,
     familyPassPrice: 40,

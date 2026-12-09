@@ -132,14 +132,15 @@ export function calculateBookingPrice(
   let familyPassSavings = 0;
 
   const dayMap = new Map(config.festivalDays.map((day) => [day.id, day]));
+  const allDaysEnabled = config.allDaysEnabled !== false;
 
-  const allDaysAdults = toNonNegativeInt(selection.allDaysAdults);
-  const allDaysChildren = toNonNegativeInt(selection.allDaysChildren);
-  const allDaysInfants = toNonNegativeInt(selection.allDaysInfants);
+  const allDaysAdults = allDaysEnabled ? toNonNegativeInt(selection.allDaysAdults) : 0;
+  const allDaysChildren = allDaysEnabled ? toNonNegativeInt(selection.allDaysChildren) : 0;
+  const allDaysInfants = allDaysEnabled ? toNonNegativeInt(selection.allDaysInfants) : 0;
   const dandiyaPairs = toNonNegativeInt(selection.dandiyaPairs);
 
   // 1. All-Days Passes
-  if (allDaysAdults > 0) {
+  if (allDaysEnabled && allDaysAdults > 0) {
     const subtotal = roundCurrency(allDaysAdults * config.allDaysAdultPrice);
     lineItems.push({
       key: 'all_days_adult',
@@ -150,7 +151,7 @@ export function calculateBookingPrice(
     totalAmount += subtotal;
   }
 
-  if (allDaysChildren > 0) {
+  if (allDaysEnabled && allDaysChildren > 0) {
     const subtotal = roundCurrency(allDaysChildren * config.allDaysChildPrice);
     lineItems.push({
       key: 'all_days_child',
@@ -161,7 +162,7 @@ export function calculateBookingPrice(
     totalAmount += subtotal;
   }
 
-  if (allDaysInfants > 0) {
+  if (allDaysEnabled && allDaysInfants > 0) {
     lineItems.push({
       key: 'all_days_infant',
       quantity: allDaysInfants,
@@ -171,14 +172,6 @@ export function calculateBookingPrice(
   }
 
   // 2. Per-Day Selections with automatic Family Pass bundling
-  const regularBundleCost =
-    config.familyPassAdults * config.dayPassAdultPrice +
-    config.familyPassChildren * config.dayPassChildPrice;
-  const isFamilyPassCheaper =
-    config.familyPassAdults > 0 &&
-    config.familyPassChildren > 0 &&
-    config.familyPassPrice < regularBundleCost;
-
   let maxSingleDayPeople = 0;
   let totalDayAdultSelections = 0;
   let totalDayChildSelections = 0;
@@ -203,6 +196,18 @@ export function calculateBookingPrice(
     const totalForDay = counts.adults + counts.children + counts.infants;
     if (totalForDay === 0) continue;
 
+    const dayAdultPrice = day.adultPrice ?? config.dayPassAdultPrice;
+    const dayChildPrice = day.childPrice ?? config.dayPassChildPrice;
+    const dayFamilyPassPrice = day.familyPassPrice ?? config.familyPassPrice;
+
+    const regularBundleCost =
+      config.familyPassAdults * dayAdultPrice +
+      config.familyPassChildren * dayChildPrice;
+    const isFamilyPassCheaper =
+      config.familyPassAdults > 0 &&
+      config.familyPassChildren > 0 &&
+      dayFamilyPassPrice < regularBundleCost;
+
     if (totalForDay > maxSingleDayPeople) {
       maxSingleDayPeople = totalForDay;
     }
@@ -219,19 +224,19 @@ export function calculateBookingPrice(
       );
 
       if (possibleBundles > 0) {
-        const bundleSubtotal = roundCurrency(possibleBundles * config.familyPassPrice);
+        const bundleSubtotal = roundCurrency(possibleBundles * dayFamilyPassPrice);
         lineItems.push({
           key: 'family_pass',
           dayId: day.id,
           dayLabel: day.label,
           quantity: possibleBundles,
-          unitPrice: config.familyPassPrice,
+          unitPrice: dayFamilyPassPrice,
           subtotal: bundleSubtotal,
         });
         totalAmount += bundleSubtotal;
         familyPassesApplied += possibleBundles;
         familyPassSavings += roundCurrency(
-          possibleBundles * (regularBundleCost - config.familyPassPrice),
+          possibleBundles * (regularBundleCost - dayFamilyPassPrice),
         );
 
         remainingAdults -= possibleBundles * config.familyPassAdults;
@@ -240,26 +245,26 @@ export function calculateBookingPrice(
     }
 
     if (remainingAdults > 0) {
-      const subtotal = roundCurrency(remainingAdults * config.dayPassAdultPrice);
+      const subtotal = roundCurrency(remainingAdults * dayAdultPrice);
       lineItems.push({
         key: 'day_pass_adult',
         dayId: day.id,
         dayLabel: day.label,
         quantity: remainingAdults,
-        unitPrice: config.dayPassAdultPrice,
+        unitPrice: dayAdultPrice,
         subtotal,
       });
       totalAmount += subtotal;
     }
 
     if (remainingChildren > 0) {
-      const subtotal = roundCurrency(remainingChildren * config.dayPassChildPrice);
+      const subtotal = roundCurrency(remainingChildren * dayChildPrice);
       lineItems.push({
         key: 'day_pass_child',
         dayId: day.id,
         dayLabel: day.label,
         quantity: remainingChildren,
-        unitPrice: config.dayPassChildPrice,
+        unitPrice: dayChildPrice,
         subtotal,
       });
       totalAmount += subtotal;
@@ -327,8 +332,9 @@ export function calculateBookingPrice(
       : Number.POSITIVE_INFINITY;
 
   const suggestAllDaysUpgrade =
-    totalDayAdultSelections >= adultBreakEvenDays ||
-    totalDayChildSelections >= childBreakEvenDays;
+    allDaysEnabled &&
+    (totalDayAdultSelections >= adultBreakEvenDays ||
+      totalDayChildSelections >= childBreakEvenDays);
 
   return {
     lineItems,

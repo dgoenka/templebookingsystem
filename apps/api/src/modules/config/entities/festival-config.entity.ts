@@ -74,6 +74,9 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
   @Column({ type: 'double precision', default: 8 })
   dayPassChildPrice: number;
 
+  @Column({ type: 'boolean', default: true })
+  allDaysEnabled: boolean;
+
   @Column({ type: 'double precision', default: 60 })
   allDaysAdultPrice: number;
 

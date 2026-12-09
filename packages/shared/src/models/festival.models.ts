@@ -16,6 +16,12 @@ export interface FestivalDay {
   isOpenForCheckIn?: boolean;
   /** ISO timestamp when this day was opened for check-in (latest opened day is active). */
   openedAt?: string;
+  /** Optional per-day adult price override (falls back to config.dayPassAdultPrice). */
+  adultPrice?: number;
+  /** Optional per-day child price override (falls back to config.dayPassChildPrice). */
+  childPrice?: number;
+  /** Optional per-day Family Pass price override (falls back to config.familyPassPrice). */
+  familyPassPrice?: number;
 }
 
 /**
@@ -89,6 +95,8 @@ export interface FestivalPricingConfig {
   dayPassAdultPrice: number;
   /** Single-day pass price for a child. */
   dayPassChildPrice: number;
+  /** Whether All-Days pass pricing/booking is enabled for this event (default: true). */
+  allDaysEnabled?: boolean;
   /** Flat all-days pass price for an adult. */
   allDaysAdultPrice: number;
   /** Flat all-days pass price for a child. */

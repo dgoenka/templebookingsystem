@@ -90,18 +90,22 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const initialProgress = useMemo(() => loadBookingProgress(config.id), [config.id]);
 
+  const allDaysEnabled = config.allDaysEnabled !== false;
   const [selection, setSelection] = useState<BookingSelectionInput>(() =>
     initialProgress
       ? {
           ...initialProgress.selection,
+          ...(allDaysEnabled
+            ? {}
+            : { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0 }),
           daySelections: initialProgress.selection.daySelections.filter((d) =>
             activeDayIdSet.has(d.dayId),
           ),
         }
       : EMPTY_SELECTION,
   );
-  const [passMode, setPassMode] = useState<'ALL_DAYS' | 'SPECIFIC_DAYS'>(
-    () => initialProgress?.passMode ?? 'ALL_DAYS',
+  const [passMode, setPassMode] = useState<'ALL_DAYS' | 'SPECIFIC_DAYS'>(() =>
+    !allDaysEnabled ? 'SPECIFIC_DAYS' : (initialProgress?.passMode ?? 'ALL_DAYS'),
   );
   const [selectedDayIds, setSelectedDayIds] = useState<string[]>(() =>
     initialProgress
@@ -178,7 +182,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const handleReset = () => {
     clearBookingProgress(config.id);
     setSelection(EMPTY_SELECTION);
-    setPassMode('ALL_DAYS');
+    setPassMode(allDaysEnabled ? 'ALL_DAYS' : 'SPECIFIC_DAYS');
     setSelectedDayIds([]);
     setFullName('');
     setEmail('');
@@ -557,82 +561,84 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const step1PassTypeContent = (
     <Stack spacing={2.5}>
-      <FormControl component="fieldset">
-        <RadioGroup
-          value={passMode}
-          onChange={(e) => handlePassModeChange(e.target.value as 'ALL_DAYS' | 'SPECIFIC_DAYS')}
-        >
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Card
-                variant="outlined"
-                onClick={() => handlePassModeChange('ALL_DAYS')}
-                sx={{
-                  cursor: 'pointer',
-                  borderColor: passMode === 'ALL_DAYS' ? 'primary.main' : 'divider',
-                  bgcolor: passMode === 'ALL_DAYS' ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
-                }}
-              >
-                <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                  <FormControlLabel
-                    value="ALL_DAYS"
-                    control={<Radio />}
-                    sx={{ m: 0, width: '100%', alignItems: 'flex-start' }}
-                    label={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.25 }}>
-                        <AllInclusiveIcon color="primary" fontSize="small" />
-                        <Box>
-                          <Typography variant="subtitle2" fontWeight={700}>
-                            {t('booking.stepAllDays')}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            {t('booking.allDaysCardSub')}
-                          </Typography>
+      {allDaysEnabled && (
+        <FormControl component="fieldset">
+          <RadioGroup
+            value={passMode}
+            onChange={(e) => handlePassModeChange(e.target.value as 'ALL_DAYS' | 'SPECIFIC_DAYS')}
+          >
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Card
+                  variant="outlined"
+                  onClick={() => handlePassModeChange('ALL_DAYS')}
+                  sx={{
+                    cursor: 'pointer',
+                    borderColor: passMode === 'ALL_DAYS' ? 'primary.main' : 'divider',
+                    bgcolor: passMode === 'ALL_DAYS' ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                  }}
+                >
+                  <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                    <FormControlLabel
+                      value="ALL_DAYS"
+                      control={<Radio />}
+                      sx={{ m: 0, width: '100%', alignItems: 'flex-start' }}
+                      label={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.25 }}>
+                          <AllInclusiveIcon color="primary" fontSize="small" />
+                          <Box>
+                            <Typography variant="subtitle2" fontWeight={700}>
+                              {t('booking.stepAllDays')}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              {t('booking.allDaysCardSub')}
+                            </Typography>
+                          </Box>
                         </Box>
-                      </Box>
-                    }
-                  />
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Card
-                variant="outlined"
-                onClick={() => handlePassModeChange('SPECIFIC_DAYS')}
-                sx={{
-                  cursor: 'pointer',
-                  borderColor: passMode === 'SPECIFIC_DAYS' ? 'primary.main' : 'divider',
-                  bgcolor:
-                    passMode === 'SPECIFIC_DAYS' ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
-                }}
-              >
-                <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                  <FormControlLabel
-                    value="SPECIFIC_DAYS"
-                    control={<Radio />}
-                    sx={{ m: 0, width: '100%', alignItems: 'flex-start' }}
-                    label={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.25 }}>
-                        <CalendarMonthIcon color="primary" fontSize="small" />
-                        <Box>
-                          <Typography variant="subtitle2" fontWeight={700}>
-                            {t('booking.stepPerDay')}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            {t('booking.specificDaysCardSub')}
-                          </Typography>
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Card
+                  variant="outlined"
+                  onClick={() => handlePassModeChange('SPECIFIC_DAYS')}
+                  sx={{
+                    cursor: 'pointer',
+                    borderColor: passMode === 'SPECIFIC_DAYS' ? 'primary.main' : 'divider',
+                    bgcolor:
+                      passMode === 'SPECIFIC_DAYS' ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                  }}
+                >
+                  <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                    <FormControlLabel
+                      value="SPECIFIC_DAYS"
+                      control={<Radio />}
+                      sx={{ m: 0, width: '100%', alignItems: 'flex-start' }}
+                      label={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.25 }}>
+                          <CalendarMonthIcon color="primary" fontSize="small" />
+                          <Box>
+                            <Typography variant="subtitle2" fontWeight={700}>
+                              {t('booking.stepPerDay')}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              {t('booking.specificDaysCardSub')}
+                            </Typography>
+                          </Box>
                         </Box>
-                      </Box>
-                    }
-                  />
-                </CardContent>
-              </Card>
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              </Grid>
             </Grid>
-          </Grid>
-        </RadioGroup>
-      </FormControl>
+          </RadioGroup>
+        </FormControl>
+      )}
 
-      {passMode === 'SPECIFIC_DAYS' && (
+      {(passMode === 'SPECIFIC_DAYS' || !allDaysEnabled) && (
         <Box>
           <Typography variant="subtitle2" fontWeight={700} gutterBottom>
             {t('booking.selectDaysHeading')}
@@ -640,6 +646,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
           <Grid container spacing={1.5}>
             {activeDays.map((day) => {
               const checked = selectedDayIds.includes(day.id);
+              const dayAdultPrice = day.adultPrice ?? config.dayPassAdultPrice;
               return (
                 <Grid key={day.id} size={{ xs: 12, sm: 6 }}>
                   <Card
@@ -666,7 +673,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                           {day.label}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {day.date}
+                          {day.date} · {formatCurrency(dayAdultPrice, config.currency)}
                         </Typography>
                       </Box>
                     </CardContent>

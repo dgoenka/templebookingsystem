@@ -706,7 +706,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 <TextField
                   fullWidth
                   type="number"
-                  label="Day Pass Adult Price"
+                  label="Default Day Pass Adult Price"
                   value={form.dayPassAdultPrice}
                   onChange={(e) => updateNumber('dayPassAdultPrice', e.target.value)}
                 />
@@ -715,7 +715,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 <TextField
                   fullWidth
                   type="number"
-                  label="Day Pass Child Price"
+                  label="Default Day Pass Child Price"
                   value={form.dayPassChildPrice}
                   onChange={(e) => updateNumber('dayPassChildPrice', e.target.value)}
                 />
@@ -725,6 +725,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   fullWidth
                   type="number"
                   label="All-Days Adult Price"
+                  disabled={form.allDaysEnabled === false}
                   value={form.allDaysAdultPrice}
                   onChange={(e) => updateNumber('allDaysAdultPrice', e.target.value)}
                 />
@@ -734,8 +735,23 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   fullWidth
                   type="number"
                   label="All-Days Child Price"
+                  disabled={form.allDaysEnabled === false}
                   value={form.allDaysChildPrice}
                   onChange={(e) => updateNumber('allDaysChildPrice', e.target.value)}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={form.allDaysEnabled !== false}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, allDaysEnabled: e.target.checked }))
+                      }
+                    />
+                  }
+                  label="Enable All-Days Pass option for customers"
                 />
               </Grid>
 
@@ -840,7 +856,12 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
         <Card>
           <CardContent sx={{ p: 3 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h6">Festival Nights</Typography>
+              <Box>
+                <Typography variant="h6">Festival Nights</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Leave per-night prices blank to use the default Day Pass and Family Pass prices above.
+                </Typography>
+              </Box>
               <Button startIcon={<AddIcon />} onClick={addDay} variant="outlined" size="small">
                 Add Night
               </Button>
@@ -848,62 +869,120 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
 
             <Stack spacing={1.5}>
               {form.festivalDays.map((day, idx) => (
-                <Grid container spacing={1.5} key={day.id} alignItems="center">
-                  <Grid size={{ xs: 12, sm: 3 }}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      type="date"
-                      value={day.date}
-                      onChange={(e) => updateDay(idx, { date: e.target.value })}
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 12, sm: 6 }}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      label={`Night Label (${activeLocale.toUpperCase()})`}
-                      placeholder={isDefaultLocale ? undefined : day.label}
-                      value={
-                        isDefaultLocale
-                          ? (activeTranslation.dayLabels?.[day.id] ?? day.label)
-                          : (activeTranslation.dayLabels?.[day.id] ?? '')
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (isDefaultLocale) {
-                          updateDay(idx, { label: val });
+                <Box
+                  key={day.id}
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Grid container spacing={1.5} alignItems="center">
+                    <Grid size={{ xs: 12, sm: 3 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        type="date"
+                        value={day.date}
+                        onChange={(e) => updateDay(idx, { date: e.target.value })}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        label={`Night Label (${activeLocale.toUpperCase()})`}
+                        placeholder={isDefaultLocale ? undefined : day.label}
+                        value={
+                          isDefaultLocale
+                            ? (activeTranslation.dayLabels?.[day.id] ?? day.label)
+                            : (activeTranslation.dayLabels?.[day.id] ?? '')
                         }
-                        updateTranslation({
-                          dayLabels: {
-                            ...(activeTranslation.dayLabels ?? {}),
-                            [day.id]: val,
-                          },
-                        });
-                      }}
-                    />
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (isDefaultLocale) {
+                            updateDay(idx, { label: val });
+                          }
+                          updateTranslation({
+                            dayLabels: {
+                              ...(activeTranslation.dayLabels ?? {}),
+                              [day.id]: val,
+                            },
+                          });
+                        }}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 8, sm: 2 }}>
+                      <FormControlLabel
+                        control={
+                          <Checkbox
+                            checked={day.isActive}
+                            onChange={(e) => updateDay(idx, { isActive: e.target.checked })}
+                          />
+                        }
+                        label="Active"
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 4, sm: 1 }}>
+                      <IconButton
+                        color="error"
+                        onClick={() => removeDay(idx)}
+                        aria-label={`Remove ${day.label}`}
+                      >
+                        <DeleteIcon />
+                      </IconButton>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 4 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        type="number"
+                        label={`Adult Price (${form.currency})`}
+                        placeholder={`Default: ${form.dayPassAdultPrice}`}
+                        value={day.adultPrice ?? ''}
+                        onChange={(e) =>
+                          updateDay(idx, {
+                            adultPrice:
+                              e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 4 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        type="number"
+                        label={`Child Price (${form.currency})`}
+                        placeholder={`Default: ${form.dayPassChildPrice}`}
+                        value={day.childPrice ?? ''}
+                        onChange={(e) =>
+                          updateDay(idx, {
+                            childPrice:
+                              e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 4 }}>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        type="number"
+                        label={`Family Pass (${form.currency})`}
+                        placeholder={`Default: ${form.familyPassPrice}`}
+                        value={day.familyPassPrice ?? ''}
+                        onChange={(e) =>
+                          updateDay(idx, {
+                            familyPassPrice:
+                              e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                      />
+                    </Grid>
                   </Grid>
-                  <Grid size={{ xs: 8, sm: 2 }}>
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          checked={day.isActive}
-                          onChange={(e) => updateDay(idx, { isActive: e.target.checked })}
-                        />
-                      }
-                      label="Active"
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 4, sm: 1 }}>
-                    <IconButton
-                      color="error"
-                      onClick={() => removeDay(idx)}
-                      aria-label={`Remove ${day.label}`}
-                    >
-                      <DeleteIcon />
-                    </IconButton>
-                  </Grid>
-                </Grid>
+                </Box>
               ))}
             </Stack>
           </CardContent>
