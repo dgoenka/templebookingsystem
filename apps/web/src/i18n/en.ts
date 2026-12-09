@@ -188,5 +188,7 @@ export const enTranslations = {
     payerTooYoung: 'The person paying must be at least {{minAge}} years old.',
     emptySelection: 'Please select at least one ticket or Dandiya pair.',
     invalidDay: 'One of the selected festival nights is invalid.',
+    allDaysDisabled: 'All-Days passes are not available for this event.',
+    adultRequiredForChildren: 'Children and young children must be accompanied by at least one adult.',
   },
 } as const;

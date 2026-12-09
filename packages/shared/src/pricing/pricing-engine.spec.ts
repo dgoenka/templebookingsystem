@@ -110,4 +110,30 @@ describe('validateBookingPayload', () => {
     assert.equal(issues.length, 1);
     assert.equal(issues[0].field, 'payer.age');
   });
+
+  it('rejects children or infants without at least one accompanying adult', () => {
+    const issues = validateBookingPayload(
+      {
+        payer: {
+          fullName: 'Parent User',
+          email: 'parent@example.com',
+          phone: '555-0101',
+          age: 35,
+        },
+        selection: {
+          allDaysAdults: 0,
+          allDaysChildren: 1,
+          allDaysInfants: 0,
+          daySelections: [],
+          dandiyaPairs: 0,
+        },
+        paymentMethod: 'CARD_SIMULATED',
+      },
+      DEFAULT_CONFIG,
+    );
+
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].field, 'selection.adults');
+    assert.equal(issues[0].messageKey, 'validation.adultRequiredForChildren');
+  });
 });

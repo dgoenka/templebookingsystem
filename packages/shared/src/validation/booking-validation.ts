@@ -32,6 +32,22 @@ export function hasAnyBookingItem(selection: BookingSelectionInput): boolean {
 }
 
 /**
+ * Checks whether children or infants are selected without at least one accompanying adult.
+ */
+export function hasUnaccompaniedChildren(selection: BookingSelectionInput): boolean {
+  if (
+    (selection.allDaysChildren > 0 || selection.allDaysInfants > 0) &&
+    selection.allDaysAdults < 1
+  ) {
+    return true;
+  }
+
+  return (selection.daySelections ?? []).some(
+    (day) => (day.children > 0 || day.infants > 0) && day.adults < 1 && selection.allDaysAdults < 1,
+  );
+}
+
+/**
  * Validates a complete booking payload against configurable festival rules.
  *
  * @param payload Booking submission payload.
@@ -82,6 +98,13 @@ export function validateBookingPayload(
     issues.push({
       field: 'selection',
       messageKey: 'validation.emptySelection',
+    });
+  }
+
+  if (hasUnaccompaniedChildren(selection)) {
+    issues.push({
+      field: 'selection.adults',
+      messageKey: 'validation.adultRequiredForChildren',
     });
   }
 

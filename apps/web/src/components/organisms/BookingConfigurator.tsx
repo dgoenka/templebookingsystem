@@ -34,6 +34,7 @@ import SportsKabaddiIcon from '@mui/icons-material/SportsKabaddi';
 import {
   calculateBookingPrice,
   getEventProducts,
+  hasUnaccompaniedChildren,
   validateBookingPayload,
   type BookingRecord,
   type BookingSelectionInput,
@@ -238,6 +239,10 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     }
     if (nextStep > 1 && totalSelectedPasses === 0) {
       setStepWarning(t('booking.warnSelectTicket'));
+      return;
+    }
+    if (nextStep > 1 && hasUnaccompaniedChildren(selection)) {
+      setStepWarning(t('validation.adultRequiredForChildren'));
       return;
     }
     setActiveStep(Math.max(0, Math.min(2, nextStep)));

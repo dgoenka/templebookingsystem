@@ -142,5 +142,7 @@ export const guTranslations = {
     payerTooYoung: 'ચૂકવણી કરનારની ઉંમર ઓછામાં ઓછી {{minAge}} વર્ષ હોવી જોઈએ.',
     emptySelection: 'કૃપા કરીને ઓછામાં ઓછી એક ટિકિટ અથવા દાંડિયા પસંદ કરો.',
     invalidDay: 'પસંદ કરેલી ઉત્સવની રાત્રીઓમાંથી એક અમાન્ય છે.',
+    allDaysDisabled: 'આ ઇવેન્ટ માટે બધા દિવસોનો પાસ ઉપલબ્ધ નથી.',
+    adultRequiredForChildren: 'બાળકો અને નાના બાળકો સાથે ઓછામાં ઓછો એક પુખ્ત હોવો જરૂરી છે.',
   },
 } as const;

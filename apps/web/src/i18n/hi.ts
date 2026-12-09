@@ -144,5 +144,7 @@ export const hiTranslations = {
     payerTooYoung: 'भुगतान करने वाले की आयु कम से कम {{minAge}} वर्ष होनी चाहिए।',
     emptySelection: 'कृपया कम से कम एक टिकट या डांडिया जोड़ी चुनें।',
     invalidDay: 'चयनित उत्सव रातों में से एक अमान्य है।',
+    allDaysDisabled: 'इस कार्यक्रम के लिए सभी दिनों का पास उपलब्ध नहीं है।',
+    adultRequiredForChildren: 'बच्चों और छोटे बच्चों के साथ कम से कम एक वयस्क होना अनिवार्य है।',
   },
 } as const;

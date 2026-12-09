@@ -142,5 +142,7 @@ export const bnTranslations = {
     payerTooYoung: 'পেমেন্টকারীর বয়স কমপক্ষে {{minAge}} বছর হতে হবে।',
     emptySelection: 'অনুগ্রহ করে কমপক্ষে একটি টিকিট বা ডান্ডিয়া নির্বাচন করুন।',
     invalidDay: 'নির্বাচিত উৎসবের রাতগুলোর একটি অবৈধ।',
+    allDaysDisabled: 'এই ইভেন্টের জন্য সব দিনের পাস উপলব্ধ নয়।',
+    adultRequiredForChildren: 'শিশু এবং ছোট শিশুদের সাথে অন্তত একজন প্রাপ্তবয়স্ক থাকা আবশ্যক।',
   },
 } as const;
