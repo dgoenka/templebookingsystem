@@ -109,6 +109,7 @@ export function VolunteerDoorBoard({
   const { user, can } = useAuth();
   const canCheckIn = can('bookings:checkin');
   const isAdmin = user?.role === 'ADMIN';
+  const isRegularVolunteer = user?.role === 'VOLUNTEER';
 
   const [payTarget, setPayTarget] = useState<BookingRecord | null>(null);
   const [selectedPaymentMode, setSelectedPaymentMode] = useState<GatePaymentMode>('CASH');
@@ -141,7 +142,7 @@ export function VolunteerDoorBoard({
       <Card>
         <CardContent sx={{ p: 2 }}>
           <Grid container spacing={2}>
-            <Grid size={{ xs: 12, md: 5 }}>
+            <Grid size={{ xs: 12, md: isRegularVolunteer ? 12 : 5 }}>
               <TextField
                 fullWidth
                 size="small"
@@ -159,51 +160,55 @@ export function VolunteerDoorBoard({
                 }}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Payment Status</InputLabel>
-                <Select
-                  label="Payment Status"
-                  value={statusFilter}
-                  onChange={(e) => onStatusFilterChange(e.target.value)}
-                >
-                  <MenuItem value="ALL">All</MenuItem>
-                  <MenuItem value="PAID">Paid</MenuItem>
-                  <MenuItem value="PENDING_COUNTER">Pay at Counter</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Check-In</InputLabel>
-                <Select
-                  label="Check-In"
-                  value={checkedInFilter}
-                  onChange={(e) => onCheckedInFilterChange(e.target.value)}
-                >
-                  <MenuItem value="ALL">All</MenuItem>
-                  <MenuItem value="true">Checked In</MenuItem>
-                  <MenuItem value="false">Not Checked In</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4, md: 2.4 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel>Festival Night</InputLabel>
-                <Select
-                  label="Festival Night"
-                  value={dayFilter}
-                  onChange={(e) => onDayFilterChange(e.target.value)}
-                >
-                  <MenuItem value="ALL">All</MenuItem>
-                  {config.festivalDays.map((day) => (
-                    <MenuItem key={day.id} value={day.id}>
-                      {day.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
+            {!isRegularVolunteer && (
+              <>
+                <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Payment Status</InputLabel>
+                    <Select
+                      label="Payment Status"
+                      value={statusFilter}
+                      onChange={(e) => onStatusFilterChange(e.target.value)}
+                    >
+                      <MenuItem value="ALL">All</MenuItem>
+                      <MenuItem value="PAID">Paid</MenuItem>
+                      <MenuItem value="PENDING_COUNTER">Pay at Counter</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Check-In</InputLabel>
+                    <Select
+                      label="Check-In"
+                      value={checkedInFilter}
+                      onChange={(e) => onCheckedInFilterChange(e.target.value)}
+                    >
+                      <MenuItem value="ALL">All</MenuItem>
+                      <MenuItem value="true">Checked In</MenuItem>
+                      <MenuItem value="false">Not Checked In</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 4, md: 2.4 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Festival Night</InputLabel>
+                    <Select
+                      label="Festival Night"
+                      value={dayFilter}
+                      onChange={(e) => onDayFilterChange(e.target.value)}
+                    >
+                      <MenuItem value="ALL">All</MenuItem>
+                      {config.festivalDays.map((day) => (
+                        <MenuItem key={day.id} value={day.id}>
+                          {day.label}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              </>
+            )}
           </Grid>
         </CardContent>
       </Card>
@@ -233,7 +238,9 @@ export function VolunteerDoorBoard({
                     sx={{ display: { xs: 'block', md: 'table-cell' }, py: 4, borderBottom: { xs: 'none', md: undefined } }}
                   >
                     <Typography color="text.secondary">
-                      No bookings match your filters.
+                      {isRegularVolunteer && !search.trim()
+                        ? 'Enter a confirmation code, name, email, or phone number above to find a guest for check-in.'
+                        : 'No bookings match your filters.'}
                     </Typography>
                   </TableCell>
                 </TableRow>

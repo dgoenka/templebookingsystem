@@ -5,12 +5,16 @@ import type {
 } from '@garba/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { VolunteerDoorBoard } from '../components/organisms/VolunteerDoorBoard';
+import { useAuth } from '../context/AuthContext';
 import { staffApi } from '../services/staffApi';
 
 /**
  * Page for temple volunteers and admins to view paid attendees and check guests in.
  */
 export function VolunteerDoorPage() {
+  const { user } = useAuth();
+  const isRegularVolunteer = user?.role === 'VOLUNTEER';
+
   const [config, setConfig] = useState<FestivalPricingConfig | null>(null);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,14 +28,17 @@ export function VolunteerDoorPage() {
   const fetchData = useCallback(async () => {
     try {
       setError(null);
+      const trimmedSearch = search.trim();
       const [cfg, list] = await Promise.all([
         staffApi.getConfig(),
-        staffApi.listVolunteerBookings({
-          search,
-          status: statusFilter,
-          checkedIn: checkedInFilter,
-          dayId: dayFilter,
-        }),
+        isRegularVolunteer && !trimmedSearch
+          ? Promise.resolve<BookingRecord[]>([])
+          : staffApi.listVolunteerBookings({
+              search,
+              status: isRegularVolunteer ? 'ALL' : statusFilter,
+              checkedIn: isRegularVolunteer ? 'ALL' : checkedInFilter,
+              dayId: isRegularVolunteer ? 'ALL' : dayFilter,
+            }),
       ]);
       setConfig(cfg);
       setBookings(list);
@@ -40,7 +47,7 @@ export function VolunteerDoorPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, checkedInFilter, dayFilter]);
+  }, [isRegularVolunteer, search, statusFilter, checkedInFilter, dayFilter]);
 
   useEffect(() => {
     void fetchData();
