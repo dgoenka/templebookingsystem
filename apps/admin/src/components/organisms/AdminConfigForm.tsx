@@ -5,10 +5,17 @@ import {
   Card,
   CardContent,
   Checkbox,
+  Divider,
+  FormControl,
   FormControlLabel,
   Grid2 as Grid,
   IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material';
@@ -17,9 +24,12 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
 import {
   getEventProducts,
+  SUPPORTED_LOCALES,
   type EventProduct,
   type FestivalDay,
   type FestivalPricingConfig,
+  type LocalizedEventContent,
+  type SupportedLocale,
 } from '@garba/shared';
 import { useState } from 'react';
 
@@ -40,6 +50,24 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeLocale, setActiveLocale] = useState<SupportedLocale>(
+    () => (config.defaultLocale ?? 'en') as SupportedLocale,
+  );
+
+  const activeTranslation: LocalizedEventContent = form.translations?.[activeLocale] ?? {};
+
+  const updateTranslation = (patch: Partial<LocalizedEventContent>) => {
+    setForm((prev) => ({
+      ...prev,
+      translations: {
+        ...(prev.translations ?? {}),
+        [activeLocale]: {
+          ...(prev.translations?.[activeLocale] ?? {}),
+          ...patch,
+        },
+      },
+    }));
+  };
 
   const products = form.products ?? [];
 
@@ -430,6 +458,163 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   </Grid>
                 </Grid>
               ))}
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent sx={{ p: 3 }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              justifyContent="space-between"
+              alignItems={{ xs: 'stretch', sm: 'center' }}
+              spacing={2}
+              mb={2}
+            >
+              <Box>
+                <Typography variant="h6">Multilingual Content (Per Language)</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Define event copy per language. Blank fields fall back to the Default Fallback Language.
+                </Typography>
+              </Box>
+              <FormControl size="small" sx={{ minWidth: 210 }}>
+                <InputLabel>Default Fallback Language</InputLabel>
+                <Select
+                  label="Default Fallback Language"
+                  value={form.defaultLocale ?? 'en'}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      defaultLocale: e.target.value as SupportedLocale,
+                    }))
+                  }
+                >
+                  {SUPPORTED_LOCALES.map((loc) => (
+                    <MenuItem key={loc.code} value={loc.code}>
+                      {loc.nativeName} ({loc.englishName})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Stack>
+
+            <Tabs
+              value={activeLocale}
+              onChange={(_, val) => setActiveLocale(val as SupportedLocale)}
+              variant="scrollable"
+              scrollButtons="auto"
+              sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}
+            >
+              {SUPPORTED_LOCALES.map((loc) => (
+                <Tab key={loc.code} value={loc.code} label={`${loc.nativeName} (${loc.code.toUpperCase()})`} />
+              ))}
+            </Tabs>
+
+            <Stack spacing={2}>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label={`Event Name (${activeLocale.toUpperCase()})`}
+                    placeholder={form.festivalName}
+                    value={activeTranslation.festivalName ?? ''}
+                    onChange={(e) => updateTranslation({ festivalName: e.target.value })}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label={`Short Card Badge (${activeLocale.toUpperCase()})`}
+                    placeholder={form.shortTagline || 'e.g., 9 Nights of Garba'}
+                    value={activeTranslation.shortTagline ?? ''}
+                    onChange={(e) => updateTranslation({ shortTagline: e.target.value })}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label={`Tagline (${activeLocale.toUpperCase()})`}
+                    placeholder={form.tagline ?? ''}
+                    value={activeTranslation.tagline ?? ''}
+                    onChange={(e) => updateTranslation({ tagline: e.target.value })}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <TextField
+                    fullWidth
+                    multiline
+                    minRows={3}
+                    size="small"
+                    label={`Description (${activeLocale.toUpperCase()})`}
+                    placeholder={form.description ?? ''}
+                    value={activeTranslation.description ?? ''}
+                    onChange={(e) => updateTranslation({ description: e.target.value })}
+                  />
+                </Grid>
+              </Grid>
+
+              {products.length > 0 && (
+                <>
+                  <Divider />
+                  <Typography variant="subtitle2" fontWeight={700}>
+                    Product Names ({activeLocale.toUpperCase()})
+                  </Typography>
+                  <Grid container spacing={1.5}>
+                    {products.map((prod) => (
+                      <Grid key={prod.id} size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                          fullWidth
+                          size="small"
+                          label={prod.name}
+                          placeholder={prod.name}
+                          value={activeTranslation.productNames?.[prod.id] ?? ''}
+                          onChange={(e) =>
+                            updateTranslation({
+                              productNames: {
+                                ...(activeTranslation.productNames ?? {}),
+                                [prod.id]: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </Grid>
+                    ))}
+                  </Grid>
+                </>
+              )}
+
+              {form.festivalDays.length > 0 && (
+                <>
+                  <Divider />
+                  <Typography variant="subtitle2" fontWeight={700}>
+                    Festival Night Labels ({activeLocale.toUpperCase()})
+                  </Typography>
+                  <Grid container spacing={1.5}>
+                    {form.festivalDays.map((day) => (
+                      <Grid key={day.id} size={{ xs: 12, sm: 6 }}>
+                        <TextField
+                          fullWidth
+                          size="small"
+                          label={`${day.date} — ${day.label}`}
+                          placeholder={day.label}
+                          value={activeTranslation.dayLabels?.[day.id] ?? ''}
+                          onChange={(e) =>
+                            updateTranslation({
+                              dayLabels: {
+                                ...(activeTranslation.dayLabels ?? {}),
+                                [day.id]: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </Grid>
+                    ))}
+                  </Grid>
+                </>
+              )}
             </Stack>
           </CardContent>
         </Card>

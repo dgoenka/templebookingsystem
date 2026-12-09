@@ -2,9 +2,16 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import * as crypto from 'node:crypto';
 import { Repository } from 'typeorm';
-import type { EventProduct, FestivalDay, FestivalPricingConfig } from '@garba/shared';
+import type {
+  EventProduct,
+  FestivalDay,
+  FestivalPricingConfig,
+  LocalizedEventContent,
+  SupportedLocale,
+} from '@garba/shared';
 import { FestivalConfigEntity } from './entities/festival-config.entity';
 import type { UpdateFestivalConfigDto } from './dto/update-config.dto';
+import { DEFAULT_GARBA_TRANSLATIONS } from './garba-translations';
 
 export const DEFAULT_GARBA_TAGLINE =
   'Nine Nights of Devotion, Sacred Garba Circles & Energetic Dandiya Raas';
@@ -109,6 +116,17 @@ export class FestivalConfigService {
         );
         dirty = true;
       }
+      if (!first.defaultLocale) {
+        first.defaultLocale = 'en';
+        dirty = true;
+      }
+      if (!first.translations || Object.keys(first.translations).length < 8) {
+        first.translations = {
+          ...DEFAULT_GARBA_TRANSLATIONS,
+          ...(first.translations ?? {}),
+        };
+        dirty = true;
+      }
       if (dirty) {
         return this.configRepo.save(first);
       }
@@ -117,6 +135,8 @@ export class FestivalConfigService {
 
     const initial = this.configRepo.create({
       slug: 'sharad-navratri-garba-2026',
+      defaultLocale: 'en',
+      translations: DEFAULT_GARBA_TRANSLATIONS,
       festivalName: 'Sharad Navratri Garba Festival 2026',
       tagline: DEFAULT_GARBA_TAGLINE,
       shortTagline: '9 Nights of Garba',
@@ -184,6 +204,8 @@ export class FestivalConfigService {
 
     const entity = this.configRepo.create({
       slug,
+      defaultLocale: dto.defaultLocale ?? 'en',
+      translations: dto.translations ?? {},
       festivalName: name,
       tagline: dto.tagline?.trim() || '',
       shortTagline: dto.shortTagline?.trim() || '',
@@ -280,12 +302,17 @@ export class FestivalConfigService {
     const suffix = crypto.randomUUID().slice(0, 6);
     const slug = `${slugifyEventName(candidateName) || 'event'}-${suffix}`;
 
-    const clonedDays = (source.festivalDays ?? []).map((day) => ({
-      ...day,
-      id: `day-${crypto.randomUUID().slice(0, 8)}`,
-      isOpenForCheckIn: false,
-      openedAt: undefined,
-    }));
+    const dayIdMap = new Map<string, string>();
+    const clonedDays = (source.festivalDays ?? []).map((day) => {
+      const nextId = `day-${crypto.randomUUID().slice(0, 8)}`;
+      dayIdMap.set(day.id, nextId);
+      return {
+        ...day,
+        id: nextId,
+        isOpenForCheckIn: false,
+        openedAt: undefined,
+      };
+    });
 
     const sourceProducts: EventProduct[] =
       source.products && source.products.length > 0
@@ -299,14 +326,42 @@ export class FestivalConfigService {
             },
           ];
 
-    const clonedProducts = sourceProducts.map((prod) => ({
-      ...prod,
-      id: `prod-${crypto.randomUUID().slice(0, 8)}`,
-      isOpenForDistribution: false,
-    }));
+    const productIdMap = new Map<string, string>();
+    const clonedProducts = sourceProducts.map((prod) => {
+      const nextId = `prod-${crypto.randomUUID().slice(0, 8)}`;
+      productIdMap.set(prod.id, nextId);
+      return {
+        ...prod,
+        id: nextId,
+        isOpenForDistribution: false,
+      };
+    });
+
+    const clonedTranslations: Partial<Record<SupportedLocale, LocalizedEventContent>> = {};
+    for (const [loc, content] of Object.entries(source.translations ?? {})) {
+      if (!content) continue;
+      const remappedDays: Record<string, string> = {};
+      for (const [oldId, label] of Object.entries(content.dayLabels ?? {})) {
+        remappedDays[dayIdMap.get(oldId) ?? oldId] = label;
+      }
+      const remappedProducts: Record<string, string> = {};
+      for (const [oldId, name] of Object.entries(content.productNames ?? {})) {
+        remappedProducts[productIdMap.get(oldId) ?? oldId] = name;
+      }
+      clonedTranslations[loc as SupportedLocale] = {
+        ...content,
+        festivalName: content.festivalName
+          ? `${content.festivalName} (Copy)`
+          : undefined,
+        dayLabels: remappedDays,
+        productNames: remappedProducts,
+      };
+    }
 
     const duplicate = this.configRepo.create({
       slug,
+      defaultLocale: source.defaultLocale ?? 'en',
+      translations: clonedTranslations,
       festivalName: candidateName,
       tagline: source.tagline,
       shortTagline: source.shortTagline,

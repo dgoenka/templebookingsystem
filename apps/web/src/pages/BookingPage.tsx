@@ -7,8 +7,12 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
-import { useEffect, useState } from 'react';
+import {
+  resolveLocalizedEventConfig,
+  type BookingRecord,
+  type FestivalPricingConfig,
+} from '@garba/shared';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { BookingConfigurator } from '../components/organisms/BookingConfigurator';
@@ -19,7 +23,7 @@ import { apiClient } from '../services/api';
  * Dedicated ticket booking wizard page (`/book` or `/book/:slug`).
  */
 export function BookingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { slug } = useParams<{ slug?: string }>();
   const [config, setConfig] = useState<FestivalPricingConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +48,11 @@ export function BookingPage() {
     };
   }, [slug]);
 
+  const localizedConfig = useMemo(
+    () => (config ? resolveLocalizedEventConfig(config, i18n.language) : null),
+    [config, i18n.language],
+  );
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -52,7 +61,7 @@ export function BookingPage() {
     );
   }
 
-  if (error || !config) {
+  if (error || !localizedConfig) {
     return <Alert severity="error">{error ?? t('booking.configUnavailable')}</Alert>;
   }
 
@@ -73,7 +82,7 @@ export function BookingPage() {
             {t('booking.pageTitle')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {config.festivalName}
+            {localizedConfig.festivalName}
           </Typography>
         </Box>
       </Box>
@@ -81,11 +90,11 @@ export function BookingPage() {
       {confirmedBooking ? (
         <ConfirmationReceipt
           booking={confirmedBooking}
-          config={config}
+          config={localizedConfig}
           onBookAnother={() => setConfirmedBooking(null)}
         />
       ) : (
-        <BookingConfigurator config={config} onBookingConfirmed={setConfirmedBooking} />
+        <BookingConfigurator config={localizedConfig} onBookingConfirmed={setConfirmedBooking} />
       )}
     </Stack>
   );

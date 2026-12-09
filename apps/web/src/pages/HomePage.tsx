@@ -28,8 +28,12 @@ import CloseIcon from '@mui/icons-material/Close';
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import SearchIcon from '@mui/icons-material/Search';
-import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
-import { useEffect, useState } from 'react';
+import {
+  resolveLocalizedEventConfig,
+  type BookingRecord,
+  type FestivalPricingConfig,
+} from '@garba/shared';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { QrScannerDialog } from '../components/molecules/QrScannerDialog';
@@ -172,9 +176,14 @@ export function HomePage() {
     return <Alert severity="error">{error ?? t('home.noEvents')}</Alert>;
   }
 
-  const primaryEvent = events[0];
+  const localizedEvents = useMemo(
+    () => events.map((ev) => resolveLocalizedEventConfig(ev, i18n.language)),
+    [events, i18n.language],
+  );
+
+  const primaryEvent = localizedEvents[0];
   const matchedBookingEvent = confirmedBooking
-    ? events.find((e) => e.id === confirmedBooking.eventId) ?? primaryEvent
+    ? localizedEvents.find((e) => e.id === confirmedBooking.eventId) ?? primaryEvent
     : primaryEvent;
 
   return (
@@ -298,7 +307,7 @@ export function HomePage() {
 
       {/* Events List */}
       <Stack spacing={{ xs: 1.75, sm: 3 }}>
-        {events.map((ev, index) => {
+        {localizedEvents.map((ev, index) => {
           const synopsis = ev.description ? buildSynopsis(ev.description) : null;
           const hasSavedProgress = hasMeaningfulBookingProgress(loadBookingProgress(ev.id));
 

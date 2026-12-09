@@ -1,5 +1,11 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import type { EventProduct, FestivalDay, FestivalPricingConfig } from '@garba/shared';
+import type {
+  EventProduct,
+  FestivalDay,
+  FestivalPricingConfig,
+  LocalizedEventContent,
+  SupportedLocale,
+} from '@garba/shared';
 
 /**
  * TypeORM entity storing configurable festival/event pricing, CMS details, age thresholds, and active dates.
@@ -13,6 +19,12 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
   @Index({ unique: true })
   @Column({ type: 'varchar', length: 120, nullable: true })
   slug?: string;
+
+  @Column({ type: 'varchar', length: 8, default: 'en' })
+  defaultLocale?: SupportedLocale;
+
+  @Column({ type: 'jsonb', default: {} })
+  translations?: Partial<Record<SupportedLocale, LocalizedEventContent>>;
 
   @Column({ type: 'varchar', length: 160, default: 'Sharad Navratri Garba Festival 2026' })
   festivalName: string;

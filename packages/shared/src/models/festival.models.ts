@@ -33,6 +33,18 @@ export interface EventProduct {
 }
 
 /**
+ * Per-locale overrides for CMS event text, day labels, and product names.
+ */
+export interface LocalizedEventContent {
+  festivalName?: string;
+  tagline?: string;
+  shortTagline?: string;
+  description?: string;
+  dayLabels?: Record<string, string>;
+  productNames?: Record<string, string>;
+}
+
+/**
  * Configurable pricing and age-band rules for the festival.
  * Stored in PostgreSQL and editable without code changes.
  */
@@ -41,6 +53,10 @@ export interface FestivalPricingConfig {
   id: string;
   /** URL-friendly slug for the event (e.g., "sharad-navratri-garba-2026"). */
   slug?: string;
+  /** Default fallback language for CMS content (defaults to 'en'). */
+  defaultLocale?: SupportedLocale;
+  /** Per-language CMS content overrides. */
+  translations?: Partial<Record<SupportedLocale, LocalizedEventContent>>;
   /** Display name of the festival/event. */
   festivalName: string;
   /** Short hero subtitle shown on event cards and banners. */

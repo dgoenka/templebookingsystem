@@ -10,7 +10,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import type { EventProduct, FestivalDay } from '@garba/shared';
+import type {
+  EventProduct,
+  FestivalDay,
+  LocalizedEventContent,
+  SupportedLocale,
+} from '@garba/shared';
 
 /**
  * DTO representing a single configurable festival night.
@@ -74,6 +79,15 @@ export class UpdateFestivalConfigDto {
   @IsOptional()
   @IsString()
   slug?: string;
+
+  @ApiPropertyOptional({ example: 'en' })
+  @IsOptional()
+  @IsString()
+  defaultLocale?: SupportedLocale;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  translations?: Partial<Record<SupportedLocale, LocalizedEventContent>>;
 
   @ApiPropertyOptional({ example: 'Sharad Navratri Garba Festival 2026' })
   @IsOptional()

@@ -1,11 +1,62 @@
+import type { SupportedLocale } from '../i18n/locales';
 import type {
   BookingSelectionInput,
   EventProduct,
   FestivalDay,
   FestivalPricingConfig,
+  LocalizedEventContent,
   PricingBreakdown,
   PricingLineItem,
 } from '../models/festival.models';
+
+/**
+ * Resolves localized CMS fields for a given locale, falling back to `config.defaultLocale`
+ * and then to the base fields on `config`.
+ */
+export function resolveLocalizedEventConfig(
+  config: FestivalPricingConfig,
+  locale: string,
+): FestivalPricingConfig {
+  const defaultLoc = (config.defaultLocale ?? 'en') as SupportedLocale;
+  const targetLoc = locale as SupportedLocale;
+  const targetContent: LocalizedEventContent | undefined = config.translations?.[targetLoc];
+  const fallbackContent: LocalizedEventContent | undefined =
+    targetLoc !== defaultLoc ? config.translations?.[defaultLoc] : undefined;
+
+  const pick = (a?: string, b?: string, c?: string): string => {
+    if (a && a.trim()) return a;
+    if (b && b.trim()) return b;
+    return c ?? '';
+  };
+
+  return {
+    ...config,
+    festivalName: pick(targetContent?.festivalName, fallbackContent?.festivalName, config.festivalName),
+    tagline: pick(targetContent?.tagline, fallbackContent?.tagline, config.tagline),
+    shortTagline: pick(
+      targetContent?.shortTagline,
+      fallbackContent?.shortTagline,
+      config.shortTagline,
+    ),
+    description: pick(targetContent?.description, fallbackContent?.description, config.description),
+    festivalDays: config.festivalDays.map((day) => ({
+      ...day,
+      label: pick(
+        targetContent?.dayLabels?.[day.id],
+        fallbackContent?.dayLabels?.[day.id],
+        day.label,
+      ),
+    })),
+    products: (config.products ?? []).map((prod) => ({
+      ...prod,
+      name: pick(
+        targetContent?.productNames?.[prod.id],
+        fallbackContent?.productNames?.[prod.id],
+        prod.name,
+      ),
+    })),
+  };
+}
 
 /**
  * Returns the latest opened festival day for gate check-in, if any.
