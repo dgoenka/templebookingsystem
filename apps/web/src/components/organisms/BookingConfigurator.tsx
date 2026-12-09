@@ -18,8 +18,6 @@ import {
   Tab,
   Tabs,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
   useMediaQuery,
   useTheme,
@@ -458,38 +456,80 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const step1PassTypeContent = (
     <Stack spacing={2.5}>
-      <ToggleButtonGroup
-        exclusive
-        fullWidth
-        color="primary"
-        value={passMode}
-        onChange={(_, next) => {
-          if (next) handlePassModeChange(next);
-        }}
-      >
-        <ToggleButton value="ALL_DAYS" sx={{ gap: 1, py: 1.5, flexDirection: { xs: 'column', sm: 'row' } }}>
-          <AllInclusiveIcon />
-          <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
-            <Typography variant="subtitle2" fontWeight={700}>
-              {t('booking.stepAllDays')}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" display="block">
-              Full festival access across all nights
-            </Typography>
-          </Box>
-        </ToggleButton>
-        <ToggleButton value="SPECIFIC_DAYS" sx={{ gap: 1, py: 1.5, flexDirection: { xs: 'column', sm: 'row' } }}>
-          <CalendarMonthIcon />
-          <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
-            <Typography variant="subtitle2" fontWeight={700}>
-              {t('booking.stepPerDay')}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" display="block">
-              Pick individual festival nights
-            </Typography>
-          </Box>
-        </ToggleButton>
-      </ToggleButtonGroup>
+      <FormControl component="fieldset">
+        <RadioGroup
+          value={passMode}
+          onChange={(e) => handlePassModeChange(e.target.value as 'ALL_DAYS' | 'SPECIFIC_DAYS')}
+        >
+          <Grid container spacing={1.5}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Card
+                variant="outlined"
+                onClick={() => handlePassModeChange('ALL_DAYS')}
+                sx={{
+                  cursor: 'pointer',
+                  borderColor: passMode === 'ALL_DAYS' ? 'primary.main' : 'divider',
+                  bgcolor: passMode === 'ALL_DAYS' ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                }}
+              >
+                <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                  <FormControlLabel
+                    value="ALL_DAYS"
+                    control={<Radio />}
+                    sx={{ m: 0, width: '100%', alignItems: 'flex-start' }}
+                    label={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.25 }}>
+                        <AllInclusiveIcon color="primary" fontSize="small" />
+                        <Box>
+                          <Typography variant="subtitle2" fontWeight={700}>
+                            {t('booking.stepAllDays')}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            Full festival access across all nights
+                          </Typography>
+                        </Box>
+                      </Box>
+                    }
+                  />
+                </CardContent>
+              </Card>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Card
+                variant="outlined"
+                onClick={() => handlePassModeChange('SPECIFIC_DAYS')}
+                sx={{
+                  cursor: 'pointer',
+                  borderColor: passMode === 'SPECIFIC_DAYS' ? 'primary.main' : 'divider',
+                  bgcolor:
+                    passMode === 'SPECIFIC_DAYS' ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                }}
+              >
+                <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                  <FormControlLabel
+                    value="SPECIFIC_DAYS"
+                    control={<Radio />}
+                    sx={{ m: 0, width: '100%', alignItems: 'flex-start' }}
+                    label={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.25 }}>
+                        <CalendarMonthIcon color="primary" fontSize="small" />
+                        <Box>
+                          <Typography variant="subtitle2" fontWeight={700}>
+                            {t('booking.stepPerDay')}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            Pick individual festival nights
+                          </Typography>
+                        </Box>
+                      </Box>
+                    }
+                  />
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
+        </RadioGroup>
+      </FormControl>
 
       {passMode === 'SPECIFIC_DAYS' && (
         <Box>
