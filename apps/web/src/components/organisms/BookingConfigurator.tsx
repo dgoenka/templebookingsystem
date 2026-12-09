@@ -41,9 +41,15 @@ import {
   type PaymentMethod,
   type SupportedLocale,
 } from '@garba/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../services/api';
+import {
+  clearBookingProgress,
+  hasMeaningfulBookingProgress,
+  loadBookingProgress,
+  saveBookingProgress,
+} from '../../utils/bookingProgress';
 import { formatCurrency } from '../atoms/PriceTag';
 import { SectionHeader } from '../atoms/SectionHeader';
 import { DaySelectionCard } from '../molecules/DaySelectionCard';
@@ -75,27 +81,77 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
-  const [selection, setSelection] = useState<BookingSelectionInput>(EMPTY_SELECTION);
-  const [passMode, setPassMode] = useState<'ALL_DAYS' | 'SPECIFIC_DAYS'>('ALL_DAYS');
-  const [selectedDayIds, setSelectedDayIds] = useState<string[]>([]);
-  const [activeStep, setActiveStep] = useState(0);
-  const [stepWarning, setStepWarning] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [age, setAge] = useState<string>('30');
-  const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD_SIMULATED');
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessages, setErrorMessages] = useState<string[]>([]);
-
-  // Live deterministic pricing computed immediately via shared engine
-  const pricing = useMemo(() => calculateBookingPrice(selection, config), [selection, config]);
-
   const activeDays = useMemo(
     () => config.festivalDays.filter((d) => d.isActive),
     [config.festivalDays],
   );
+  const activeDayIdSet = useMemo(() => new Set(activeDays.map((d) => d.id)), [activeDays]);
+
+  const initialProgress = useMemo(() => loadBookingProgress(config.id), [config.id]);
+
+  const [selection, setSelection] = useState<BookingSelectionInput>(() =>
+    initialProgress
+      ? {
+          ...initialProgress.selection,
+          daySelections: initialProgress.selection.daySelections.filter((d) =>
+            activeDayIdSet.has(d.dayId),
+          ),
+        }
+      : EMPTY_SELECTION,
+  );
+  const [passMode, setPassMode] = useState<'ALL_DAYS' | 'SPECIFIC_DAYS'>(
+    () => initialProgress?.passMode ?? 'ALL_DAYS',
+  );
+  const [selectedDayIds, setSelectedDayIds] = useState<string[]>(() =>
+    initialProgress
+      ? initialProgress.selectedDayIds.filter((id) => activeDayIdSet.has(id))
+      : [],
+  );
+  const [activeStep, setActiveStep] = useState<number>(() => initialProgress?.activeStep ?? 0);
+  const [resumedNotice, setResumedNotice] = useState<boolean>(() =>
+    hasMeaningfulBookingProgress(initialProgress),
+  );
+  const [stepWarning, setStepWarning] = useState<string | null>(null);
+  const [fullName, setFullName] = useState(() => initialProgress?.fullName ?? '');
+  const [email, setEmail] = useState(() => initialProgress?.email ?? '');
+  const [phone, setPhone] = useState(() => initialProgress?.phone ?? '');
+  const [age, setAge] = useState<string>(() => initialProgress?.age ?? '30');
+  const [notes, setNotes] = useState(() => initialProgress?.notes ?? '');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    () => initialProgress?.paymentMethod ?? 'CARD_SIMULATED',
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessages, setErrorMessages] = useState<string[]>([]);
+
+  useEffect(() => {
+    saveBookingProgress(config.id, {
+      selection,
+      passMode,
+      selectedDayIds,
+      activeStep,
+      fullName,
+      email,
+      phone,
+      age,
+      notes,
+      paymentMethod,
+    });
+  }, [
+    config.id,
+    selection,
+    passMode,
+    selectedDayIds,
+    activeStep,
+    fullName,
+    email,
+    phone,
+    age,
+    notes,
+    paymentMethod,
+  ]);
+
+  // Live deterministic pricing computed immediately via shared engine
+  const pricing = useMemo(() => calculateBookingPrice(selection, config), [selection, config]);
 
   const getDaySelection = (dayId: string) =>
     selection.daySelections.find((d) => d.dayId === dayId) ?? {
@@ -119,10 +175,19 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   };
 
   const handleReset = () => {
+    clearBookingProgress(config.id);
     setSelection(EMPTY_SELECTION);
+    setPassMode('ALL_DAYS');
     setSelectedDayIds([]);
+    setFullName('');
+    setEmail('');
+    setPhone('');
+    setAge('30');
+    setNotes('');
+    setPaymentMethod('CARD_SIMULATED');
     setErrorMessages([]);
     setStepWarning(null);
+    setResumedNotice(false);
     setActiveStep(0);
   };
 
@@ -203,6 +268,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     try {
       setSubmitting(true);
       const confirmed = await apiClient.createBooking(payload);
+      clearBookingProgress(config.id);
       onBookingConfirmed(confirmed);
     } catch (error) {
       setErrorMessages([
@@ -416,7 +482,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
             startIcon={<RestartAltIcon />}
             onClick={handleReset}
           >
-            {t('booking.clearAll')}
+            Start Over
           </Button>
         </Box>
 
@@ -632,10 +698,24 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       ? `${totalSelectedPasses} ticket${totalSelectedPasses > 1 ? 's' : ''}${selection.dandiyaPairs > 0 ? ` + ${selection.dandiyaPairs} dandiya` : ''}`
       : 'Select counts';
 
+  const resumeAlert = resumedNotice ? (
+    <Alert
+      severity="info"
+      action={
+        <Button color="inherit" size="small" startIcon={<RestartAltIcon />} onClick={handleReset}>
+          Start Over
+        </Button>
+      }
+    >
+      Resumed your saved progress for {config.festivalName}.
+    </Alert>
+  ) : null;
+
   if (isMobile) {
     return (
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <Stack spacing={2.5}>
+          {resumeAlert}
           <Card variant="outlined">
             <Tabs
               value={activeStep}
@@ -726,6 +806,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       <Grid container spacing={3} alignItems="flex-start">
         <Grid size={{ xs: 12, lg: 8 }}>
           <Stack spacing={2}>
+            {resumeAlert}
             <Accordion expanded={activeStep === 0} onChange={() => goToStep(0)}>
               <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>

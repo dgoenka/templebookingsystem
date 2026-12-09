@@ -53,6 +53,18 @@ export class BookingEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   receiptStorageKey?: string;
 
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  paidByUserId?: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  paidByUsername?: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  paidByFullName?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  paidAt?: Date | null;
+
   @Column({ type: 'boolean', default: false })
   checkedIn: boolean;
 
@@ -83,6 +95,10 @@ export class BookingEntity {
       pricing: this.pricing,
       notes: this.notes ?? undefined,
       receiptStorageKey: this.receiptStorageKey ?? undefined,
+      paidByUserId: this.paidByUserId ?? undefined,
+      paidByUsername: this.paidByUsername ?? undefined,
+      paidByFullName: this.paidByFullName ?? undefined,
+      paidAt: this.paidAt ? this.paidAt.toISOString() : undefined,
       checkedIn: this.checkedIn,
       checkedInDays: this.checkedInDays ?? [],
       checkedInAt: this.checkedInAt ? this.checkedInAt.toISOString() : undefined,

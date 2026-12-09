@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { BookingRecord, VolunteerDashboardStats } from '@garba/shared';
+import type { BookingRecord, StaffUserProfile, VolunteerDashboardStats } from '@garba/shared';
 import { BookingEntity } from '../bookings/entities/booking.entity';
 
 /**
@@ -117,15 +117,31 @@ export class VolunteersService {
   }
 
   /**
-   * Marks a counter-reserved or pending booking as PAID at the temple gate.
+   * Marks a counter-reserved or pending booking as PAID at the temple gate,
+   * recording the selected payment mode and (for cash) the staff user who collected it.
    */
-  async markPaid(bookingId: string): Promise<BookingRecord> {
+  async markPaid(
+    bookingId: string,
+    paymentMethod: 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED' = 'CASH',
+    staffUser?: StaffUserProfile,
+  ): Promise<BookingRecord> {
     const booking = await this.bookingRepo.findOne({ where: { id: bookingId } });
     if (!booking) {
       throw new NotFoundException(`Booking ${bookingId} not found`);
     }
     if (booking.status !== 'PAID') {
       booking.status = 'PAID';
+      booking.paymentMethod = paymentMethod;
+      booking.paidAt = new Date();
+      if (paymentMethod === 'CASH' && staffUser) {
+        booking.paidByUserId = staffUser.id;
+        booking.paidByUsername = staffUser.username;
+        booking.paidByFullName = staffUser.fullName;
+      } else {
+        booking.paidByUserId = null;
+        booking.paidByUsername = null;
+        booking.paidByFullName = null;
+      }
       const saved = await this.bookingRepo.save(booking);
       return saved.toRecord();
     }

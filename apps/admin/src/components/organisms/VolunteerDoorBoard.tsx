@@ -1,14 +1,22 @@
 import {
+  Alert,
   Box,
   Button,
   Card,
   CardContent,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControl,
+  FormControlLabel,
   Grid2 as Grid,
   InputAdornment,
   InputLabel,
   MenuItem,
+  Radio,
+  RadioGroup,
   Select,
   Stack,
   Table,
@@ -28,11 +36,22 @@ import type {
   BookingRecord,
   FestivalDay,
   FestivalPricingConfig,
+  PaymentMethod,
   VolunteerDashboardStats,
 } from '@garba/shared';
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PriceTag } from '../atoms/PriceTag';
 import { StatusChip } from '../atoms/StatusChip';
+
+type GatePaymentMode = 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED';
+
+const PAYMENT_MODE_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Cash',
+  CARD_SIMULATED: 'Card (Simulated)',
+  UPI_SIMULATED: 'UPI (Simulated)',
+  COUNTER_RESERVED: 'Pay at Counter',
+};
 
 export interface VolunteerDoorBoardProps {
   bookings: BookingRecord[];
@@ -47,7 +66,7 @@ export interface VolunteerDoorBoardProps {
   onCheckedInFilterChange: (val: string) => void;
   onDayFilterChange: (val: string) => void;
   onToggleCheckIn: (bookingId: string, nextCheckedIn: boolean, dayId?: string) => void;
-  onMarkPaid?: (bookingId: string) => void;
+  onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<void>;
 }
 
 function formatShortDay(day: FestivalDay): string {
@@ -87,8 +106,24 @@ export function VolunteerDoorBoard({
   onToggleCheckIn,
   onMarkPaid,
 }: VolunteerDoorBoardProps) {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
   const canCheckIn = can('bookings:checkin');
+  const isAdmin = user?.role === 'ADMIN';
+
+  const [payTarget, setPayTarget] = useState<BookingRecord | null>(null);
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState<GatePaymentMode>('CASH');
+  const [paying, setPaying] = useState(false);
+
+  const handleConfirmPay = async () => {
+    if (!payTarget || !onMarkPaid) return;
+    setPaying(true);
+    try {
+      await onMarkPaid(payTarget.id, selectedPaymentMode);
+      setPayTarget(null);
+    } finally {
+      setPaying(false);
+    }
+  };
 
   const todayLocal = new Date();
   const todayYmd = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, '0')}-${String(todayLocal.getDate()).padStart(2, '0')}`;
@@ -238,6 +273,23 @@ export function VolunteerDoorBoard({
                       <Box sx={{ mt: { xs: 0, md: 0.5 } }}>
                         <StatusChip status={booking.status} />
                       </Box>
+                      {isAdmin && (
+                        <Box sx={{ mt: { xs: 0, md: 0.5 } }}>
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            Mode: {PAYMENT_MODE_LABELS[booking.paymentMethod] ?? booking.paymentMethod}
+                          </Typography>
+                          {booking.paymentMethod === 'CASH' &&
+                            (booking.paidByFullName || booking.paidByUsername) && (
+                              <Typography variant="caption" color="primary.dark" display="block">
+                                Collected by:{' '}
+                                {booking.paidByFullName ?? booking.paidByUsername}
+                                {booking.paidByFullName && booking.paidByUsername
+                                  ? ` (@${booking.paidByUsername})`
+                                  : ''}
+                              </Typography>
+                            )}
+                        </Box>
+                      )}
                     </TableCell>
                     <TableCell
                       sx={(theme) => ({
@@ -347,10 +399,13 @@ export function VolunteerDoorBoard({
                             variant="contained"
                             color="warning"
                             startIcon={<PaymentsIcon />}
-                            onClick={() => onMarkPaid?.(booking.id)}
+                            onClick={() => {
+                              setSelectedPaymentMode('CASH');
+                              setPayTarget(booking);
+                            }}
                             sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
                           >
-                            Paid
+                            Pay
                           </Button>
                         )}
                         {(() => {
@@ -414,6 +469,121 @@ export function VolunteerDoorBoard({
           </Table>
         </TableContainer>
       </Card>
+
+      <Dialog
+        open={Boolean(payTarget)}
+        onClose={() => {
+          if (!paying) setPayTarget(null);
+        }}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Collect Payment</DialogTitle>
+        <DialogContent dividers>
+          {payTarget && (
+            <Stack spacing={2}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1,
+                }}
+              >
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={700}>
+                    {payTarget.confirmationCode}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {payTarget.payer.fullName}
+                  </Typography>
+                </Box>
+                <PriceTag
+                  amount={payTarget.pricing.totalAmount}
+                  currency={payTarget.pricing.currency}
+                />
+              </Box>
+
+              <FormControl component="fieldset">
+                <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+                  Select Payment Mode
+                </Typography>
+                <RadioGroup
+                  value={selectedPaymentMode}
+                  onChange={(e) => setSelectedPaymentMode(e.target.value as GatePaymentMode)}
+                >
+                  <FormControlLabel
+                    value="CASH"
+                    control={<Radio />}
+                    label={
+                      <Box>
+                        <Typography variant="body2" fontWeight={600}>
+                          Cash
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Recorded under your account ({user?.fullName ?? user?.username ?? 'Staff'})
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                  <FormControlLabel
+                    value="CARD_SIMULATED"
+                    control={<Radio />}
+                    label={
+                      <Box>
+                        <Typography variant="body2" fontWeight={600}>
+                          Card (Simulated)
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Proceed with standard card payment
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                  <FormControlLabel
+                    value="UPI_SIMULATED"
+                    control={<Radio />}
+                    label={
+                      <Box>
+                        <Typography variant="body2" fontWeight={600}>
+                          UPI (Simulated)
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Proceed with standard UPI payment
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                </RadioGroup>
+              </FormControl>
+
+              {selectedPaymentMode !== 'CASH' && (
+                <Alert severity="info">
+                  Simulated checkout mode: proceeding will mark this booking paid using{' '}
+                  {PAYMENT_MODE_LABELS[selectedPaymentMode]}.
+                </Alert>
+              )}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPayTarget(null)} disabled={paying}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={paying}
+            onClick={() => void handleConfirmPay()}
+          >
+            {paying
+              ? 'Processing...'
+              : selectedPaymentMode === 'CASH'
+                ? 'Confirm Cash Payment'
+                : 'Proceed to Pay'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 }

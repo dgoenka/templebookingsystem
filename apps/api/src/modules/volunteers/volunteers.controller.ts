@@ -1,16 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiProperty,
+  ApiPropertyOptional,
   ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
 import type { BookingRecord, VolunteerDashboardStats } from '@garba/shared';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
-import { JwtAuthGuard } from '../auth/guards/auth.guard';
+import { type AuthenticatedRequest, JwtAuthGuard } from '../auth/guards/auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { VolunteersService } from './volunteers.service';
 
@@ -26,6 +27,19 @@ export class CheckInDto {
   @IsOptional()
   @IsString()
   dayId?: string;
+}
+
+/**
+ * DTO for recording payment for a pending booking at the temple gate.
+ */
+export class MarkPaidDto {
+  @ApiPropertyOptional({
+    example: 'CASH',
+    enum: ['CASH', 'CARD_SIMULATED', 'UPI_SIMULATED'],
+  })
+  @IsOptional()
+  @IsIn(['CASH', 'CARD_SIMULATED', 'UPI_SIMULATED'])
+  paymentMethod?: 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED';
 }
 
 /**
@@ -74,14 +88,18 @@ export class VolunteersController {
   }
 
   /**
-   * Marks a booking as paid at the temple gate.
+   * Marks a booking as paid at the temple gate with the selected payment mode.
    */
   @Patch('bookings/:id/paid')
   @RequirePermissions('bookings:checkin')
-  @ApiOperation({ summary: 'Mark a pending booking as PAID (requires bookings:checkin)' })
+  @ApiOperation({ summary: 'Record payment for a pending booking (requires bookings:checkin)' })
   @ApiResponse({ status: 200, description: 'Updated booking payment state.' })
-  async markPaid(@Param('id') id: string): Promise<BookingRecord> {
-    return this.volunteersService.markPaid(id);
+  async markPaid(
+    @Param('id') id: string,
+    @Body() dto: MarkPaidDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<BookingRecord> {
+    return this.volunteersService.markPaid(id, dto?.paymentMethod ?? 'CASH', req.user);
   }
 
   /**

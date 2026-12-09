@@ -55,9 +55,12 @@ export function VolunteerDoorPage() {
     }
   };
 
-  const handleMarkPaid = async (bookingId: string) => {
+  const handleMarkPaid = async (
+    bookingId: string,
+    paymentMethod: 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED',
+  ) => {
     try {
-      await staffApi.markPaid(bookingId);
+      await staffApi.markPaid(bookingId, paymentMethod);
       await fetchData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to mark booking as paid');

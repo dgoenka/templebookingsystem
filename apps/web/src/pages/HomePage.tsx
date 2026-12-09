@@ -7,13 +7,20 @@ import {
   CardMedia,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Grid2 as Grid,
+  IconButton,
+  Link,
   Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import CloseIcon from '@mui/icons-material/Close';
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import SearchIcon from '@mui/icons-material/Search';
 import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
@@ -23,10 +30,29 @@ import { Link as RouterLink } from 'react-router-dom';
 import { formatCurrency } from '../components/atoms/PriceTag';
 import { ConfirmationReceipt } from '../components/organisms/ConfirmationReceipt';
 import { apiClient } from '../services/api';
+import { hasMeaningfulBookingProgress, loadBookingProgress } from '../utils/bookingProgress';
+
+const MAX_SYNOPSIS_LENGTH = 210;
+
+function buildSynopsis(description: string, maxLength = MAX_SYNOPSIS_LENGTH): {
+  text: string;
+  isTruncated: boolean;
+} {
+  const normalized = description.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLength) {
+    return { text: normalized, isTruncated: false };
+  }
+  const slice = normalized.slice(0, maxLength);
+  const lastSpace = slice.lastIndexOf(' ');
+  const trimmed = (lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice).trim();
+  return { text: `${trimmed}...`, isTruncated: true };
+}
 
 /**
- * Customer-facing landing homepage rendering published temple events from the CMS
- * (with imagery, rich descriptions, and "Buy Tickets" CTAs) plus booking lookup.
+ * Customer-facing landing homepage:
+ * 1. Prominent booking lookup at the top.
+ * 2. Eye-catching published temple event cards below with concise synopses and
+ *    a fixed-height, always-scrollable "Read more" description dialog.
  */
 export function HomePage() {
   const { t } = useTranslation();
@@ -36,6 +62,7 @@ export function HomePage() {
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
   const [lookupCode, setLookupCode] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [readMoreEvent, setReadMoreEvent] = useState<FestivalPricingConfig | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -79,202 +106,376 @@ export function HomePage() {
   }
 
   const primaryEvent = events[0];
+  const matchedBookingEvent = confirmedBooking
+    ? events.find((e) => e.id === confirmedBooking.eventId) ?? primaryEvent
+    : primaryEvent;
 
   return (
     <Stack spacing={4}>
-      {events.map((ev, index) => {
-        const activeDays = ev.festivalDays.filter((d) => d.isActive);
-        const gallery = (ev.galleryImageUrls ?? []).filter(
-          (url) => url && url !== ev.heroImageUrl,
-        );
-        const isGarba = /garba|navratri/i.test(ev.festivalName);
-
-        return (
-          <Card
-            key={ev.id}
-            elevation={index === 0 ? 3 : 1}
-            sx={{ overflow: 'hidden', borderRadius: 4 }}
-          >
-            {ev.heroImageUrl && (
-              <Box sx={{ position: 'relative' }}>
-                <CardMedia
-                  component="img"
-                  image={ev.heroImageUrl}
-                  alt={ev.festivalName}
-                  sx={{
-                    height: { xs: 210, sm: 300, md: 340 },
-                    objectFit: 'cover',
-                  }}
-                />
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    inset: 0,
-                    background:
-                      'linear-gradient(180deg, rgba(20,6,10,0.12) 0%, rgba(74,16,30,0.88) 100%)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'flex-end',
-                    p: { xs: 2.5, sm: 4 },
-                    color: '#FFFFFF',
-                  }}
-                >
-                  <Box sx={{ mb: 1 }}>
-                    <Chip
-                      label={ev.tagline || t('hero.badge')}
-                      size="small"
-                      sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: '#FFF' }}
-                    />
-                  </Box>
-                  <Typography
-                    variant="h3"
-                    component={index === 0 ? 'h1' : 'h2'}
-                    fontWeight={800}
-                    sx={{ fontSize: { xs: '1.65rem', sm: '2.35rem' } }}
-                  >
-                    {ev.festivalName}
-                  </Typography>
-                </Box>
-              </Box>
-            )}
-
-            <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
-              <Stack spacing={2.5}>
-                {!ev.heroImageUrl && (
-                  <Box>
-                    {ev.tagline && (
-                      <Chip label={ev.tagline} size="small" color="primary" sx={{ mb: 1 }} />
-                    )}
-                    <Typography variant="h4" component={index === 0 ? 'h1' : 'h2'} fontWeight={800}>
-                      {ev.festivalName}
-                    </Typography>
-                  </Box>
-                )}
-
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Chip
-                    size="small"
-                    icon={<CalendarMonthIcon />}
-                    label={
-                      activeDays.length > 0
-                        ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
-                            activeDays.length > 1 ? ` – ${activeDays[activeDays.length - 1].date}` : ''
-                          })`
-                        : 'Dates TBD'
-                    }
-                  />
-                  <Chip
-                    size="small"
-                    color="primary"
-                    variant="outlined"
-                    label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
-                  />
-                  {ev.addonLabel && (
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
-                    />
-                  )}
-                </Stack>
-
-                {ev.description && (
-                  <Stack spacing={1.25}>
-                    {ev.description.split(/\n\s*\n/).map((para, pIdx) => (
-                      <Typography key={pIdx} variant="body1" color="text.secondary" lineHeight={1.65}>
-                        {para.trim()}
-                      </Typography>
-                    ))}
-                  </Stack>
-                )}
-
-                {gallery.length > 0 && (
-                  <Grid container spacing={2}>
-                    {gallery.map((imgUrl, gIdx) => (
-                      <Grid key={`${imgUrl}-${gIdx}`} size={{ xs: 12, sm: 6, md: 4 }}>
-                        <Box
-                          component="img"
-                          src={imgUrl}
-                          alt={`${ev.festivalName} highlight ${gIdx + 1}`}
-                          sx={{
-                            width: '100%',
-                            height: 180,
-                            objectFit: 'cover',
-                            borderRadius: 2.5,
-                            display: 'block',
-                          }}
-                        />
-                      </Grid>
-                    ))}
-                  </Grid>
-                )}
-
-                <Box>
-                  <Button
-                    component={RouterLink}
-                    to={`/book/${ev.slug || ev.id}`}
-                    variant="contained"
-                    size="large"
-                    startIcon={<ConfirmationNumberIcon />}
-                    sx={{
-                      bgcolor: '#FFD54F',
-                      color: '#4A101E',
-                      fontWeight: 800,
-                      px: 3.5,
-                      py: 1.5,
-                      fontSize: '1.05rem',
-                      '&:hover': { bgcolor: '#FFE082' },
-                    }}
-                  >
-                    {isGarba ? 'Buy Garba Tickets' : `Buy Tickets — ${ev.festivalName}`}
-                  </Button>
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        );
-      })}
-
-      {/* Stacked vertically below event cards */}
+      {/* Top Quick Booking Search */}
       <Paper
         component="form"
         onSubmit={handleLookup}
-        elevation={1}
+        elevation={2}
         sx={{
-          p: 2.5,
-          width: { xs: '100%', sm: 420 },
-          bgcolor: 'background.paper',
+          p: { xs: 2.5, sm: 3 },
+          borderRadius: 3,
+          background:
+            'linear-gradient(135deg, rgba(107, 29, 47, 0.96) 0%, rgba(145, 42, 62, 0.94) 65%, rgba(196, 118, 28, 0.9) 100%)',
+          color: '#FFFFFF',
         }}
       >
-        <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-          {t('confirmation.lookupTitle')}
-        </Typography>
-        <Stack direction="row" spacing={1}>
-          <TextField
-            size="small"
-            fullWidth
-            placeholder={t('confirmation.lookupPlaceholder')}
-            value={lookupCode}
-            onChange={(e) => setLookupCode(e.target.value)}
-          />
-          <Button type="submit" variant="contained" size="small" startIcon={<SearchIcon />}>
-            {t('confirmation.lookupButton')}
-          </Button>
-        </Stack>
-        {lookupError && (
-          <Typography variant="caption" color="error" sx={{ mt: 0.5, display: 'block' }}>
-            {lookupError}
-          </Typography>
-        )}
+        <Grid container spacing={2} alignItems="center">
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Typography variant="h6" fontWeight={800}>
+              {t('confirmation.lookupTitle')}
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.86)' }}>
+              Enter your confirmation code to view your digital pass or gate receipt.
+            </Typography>
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
+              <TextField
+                size="small"
+                fullWidth
+                placeholder={t('confirmation.lookupPlaceholder')}
+                value={lookupCode}
+                onChange={(e) => setLookupCode(e.target.value)}
+                sx={{
+                  bgcolor: '#FFFFFF',
+                  borderRadius: 1.5,
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
+                }}
+              />
+              <Button
+                type="submit"
+                variant="contained"
+                size="medium"
+                startIcon={<SearchIcon />}
+                sx={{
+                  bgcolor: '#FFD54F',
+                  color: '#4A101E',
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  px: 2.5,
+                  '&:hover': { bgcolor: '#FFE082' },
+                }}
+              >
+                {t('confirmation.lookupButton')}
+              </Button>
+            </Stack>
+            {lookupError && (
+              <Typography variant="caption" sx={{ mt: 0.75, display: 'block', color: '#FFE082' }}>
+                {lookupError}
+              </Typography>
+            )}
+          </Grid>
+        </Grid>
       </Paper>
 
       {confirmedBooking && (
         <ConfirmationReceipt
           booking={confirmedBooking}
-          config={primaryEvent}
+          config={matchedBookingEvent}
           onBookAnother={() => setConfirmedBooking(null)}
         />
       )}
+
+      {/* Events List */}
+      <Stack spacing={3}>
+        <Box>
+          <Typography variant="h4" component="h1" fontWeight={800} color="primary.main">
+            Upcoming Temple Events & Festivals
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Reserve passes online, pick your nights, and breeze through temple gate check-in.
+          </Typography>
+        </Box>
+
+        {events.map((ev, index) => {
+          const activeDays = ev.festivalDays.filter((d) => d.isActive);
+          const gallery = (ev.galleryImageUrls ?? []).filter(
+            (url) => url && url !== ev.heroImageUrl,
+          );
+          const isGarba = /garba|navratri/i.test(ev.festivalName);
+          const synopsis = ev.description ? buildSynopsis(ev.description) : null;
+          const hasSavedProgress = hasMeaningfulBookingProgress(loadBookingProgress(ev.id));
+
+          return (
+            <Card
+              key={ev.id}
+              elevation={index === 0 ? 4 : 2}
+              sx={{
+                overflow: 'hidden',
+                borderRadius: 4,
+                border: '1px solid',
+                borderColor: 'rgba(107, 29, 47, 0.14)',
+                transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: 6,
+                },
+              }}
+            >
+              {ev.heroImageUrl && (
+                <Box sx={{ position: 'relative' }}>
+                  <CardMedia
+                    component="img"
+                    image={ev.heroImageUrl}
+                    alt={ev.festivalName}
+                    sx={{
+                      height: { xs: 220, sm: 300, md: 340 },
+                      objectFit: 'cover',
+                    }}
+                  />
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      inset: 0,
+                      background:
+                        'linear-gradient(180deg, rgba(20,6,10,0.08) 0%, rgba(74,16,30,0.9) 100%)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'flex-end',
+                      p: { xs: 2.5, sm: 4 },
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+                      <Chip
+                        label={ev.tagline || t('hero.badge')}
+                        size="small"
+                        sx={{
+                          bgcolor: 'rgba(255, 213, 79, 0.92)',
+                          color: '#4A101E',
+                          fontWeight: 700,
+                        }}
+                      />
+                      {hasSavedProgress && (
+                        <Chip
+                          label="Saved Progress"
+                          size="small"
+                          sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
+                        />
+                      )}
+                    </Stack>
+                    <Typography
+                      variant="h3"
+                      component="h2"
+                      fontWeight={800}
+                      sx={{ fontSize: { xs: '1.65rem', sm: '2.35rem' } }}
+                    >
+                      {ev.festivalName}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+
+              <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
+                <Stack spacing={2.5}>
+                  {!ev.heroImageUrl && (
+                    <Box>
+                      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+                        {ev.tagline && <Chip label={ev.tagline} size="small" color="primary" />}
+                        {hasSavedProgress && (
+                          <Chip label="Saved Progress" size="small" color="info" variant="outlined" />
+                        )}
+                      </Stack>
+                      <Typography variant="h4" component="h2" fontWeight={800}>
+                        {ev.festivalName}
+                      </Typography>
+                    </Box>
+                  )}
+
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Chip
+                      size="small"
+                      icon={<CalendarMonthIcon />}
+                      label={
+                        activeDays.length > 0
+                          ? `${activeDays.length} Day${activeDays.length > 1 ? 's' : ''} (${activeDays[0].date}${
+                              activeDays.length > 1
+                                ? ` – ${activeDays[activeDays.length - 1].date}`
+                                : ''
+                            })`
+                          : 'Dates TBD'
+                      }
+                    />
+                    <Chip
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      label={`From ${formatCurrency(ev.dayPassAdultPrice, ev.currency)} / person`}
+                    />
+                    {ev.addonLabel && (
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label={`${ev.addonLabel}: ${formatCurrency(ev.dandiyaStickPrice, ev.currency)}`}
+                      />
+                    )}
+                  </Stack>
+
+                  {synopsis && (
+                    <Typography variant="body1" color="text.secondary" lineHeight={1.65}>
+                      {synopsis.text}{' '}
+                      <Link
+                        component="button"
+                        type="button"
+                        underline="hover"
+                        onClick={() => setReadMoreEvent(ev)}
+                        sx={{
+                          fontWeight: 700,
+                          color: 'primary.main',
+                          verticalAlign: 'baseline',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Read more
+                      </Link>
+                    </Typography>
+                  )}
+
+                  {gallery.length > 0 && (
+                    <Grid container spacing={2}>
+                      {gallery.map((imgUrl, gIdx) => (
+                        <Grid key={`${imgUrl}-${gIdx}`} size={{ xs: 12, sm: 6, md: 4 }}>
+                          <Box
+                            component="img"
+                            src={imgUrl}
+                            alt={`${ev.festivalName} highlight ${gIdx + 1}`}
+                            sx={{
+                              width: '100%',
+                              height: 170,
+                              objectFit: 'cover',
+                              borderRadius: 2.5,
+                              display: 'block',
+                            }}
+                          />
+                        </Grid>
+                      ))}
+                    </Grid>
+                  )}
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                    <Button
+                      component={RouterLink}
+                      to={`/book/${ev.slug || ev.id}`}
+                      variant="contained"
+                      size="large"
+                      startIcon={<ConfirmationNumberIcon />}
+                      sx={{
+                        bgcolor: '#FFD54F',
+                        color: '#4A101E',
+                        fontWeight: 800,
+                        px: 3.5,
+                        py: 1.4,
+                        fontSize: '1.05rem',
+                        '&:hover': { bgcolor: '#FFE082' },
+                      }}
+                    >
+                      {hasSavedProgress
+                        ? isGarba
+                          ? 'Resume Garba Booking'
+                          : `Resume Booking — ${ev.festivalName}`
+                        : isGarba
+                          ? 'Buy Garba Tickets'
+                          : `Buy Tickets — ${ev.festivalName}`}
+                    </Button>
+                  </Box>
+                </Stack>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </Stack>
+
+      {/* Fixed-size, always-scrollable Read More Dialog */}
+      <Dialog
+        open={Boolean(readMoreEvent)}
+        onClose={() => setReadMoreEvent(null)}
+        maxWidth="sm"
+        fullWidth
+      >
+        {readMoreEvent && (
+          <>
+            <DialogTitle
+              sx={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 1,
+                pr: 1.5,
+              }}
+            >
+              <Box>
+                {readMoreEvent.tagline && (
+                  <Chip
+                    label={readMoreEvent.tagline}
+                    size="small"
+                    color="primary"
+                    sx={{ mb: 0.75 }}
+                  />
+                )}
+                <Typography variant="h6" fontWeight={800}>
+                  {readMoreEvent.festivalName}
+                </Typography>
+              </Box>
+              <IconButton
+                aria-label="Close"
+                onClick={() => setReadMoreEvent(null)}
+                size="small"
+              >
+                <CloseIcon />
+              </IconButton>
+            </DialogTitle>
+            <DialogContent
+              dividers
+              sx={{
+                height: { xs: 320, sm: 380 },
+                overflowY: 'scroll',
+                scrollbarGutter: 'stable',
+                '&::-webkit-scrollbar': {
+                  width: '10px',
+                  display: 'block',
+                },
+                '&::-webkit-scrollbar-track': {
+                  backgroundColor: 'rgba(107, 29, 47, 0.06)',
+                  borderRadius: '6px',
+                },
+                '&::-webkit-scrollbar-thumb': {
+                  backgroundColor: 'rgba(107, 29, 47, 0.35)',
+                  borderRadius: '6px',
+                },
+                '&::-webkit-scrollbar-thumb:hover': {
+                  backgroundColor: 'rgba(107, 29, 47, 0.55)',
+                },
+              }}
+            >
+              <Stack spacing={1.5}>
+                {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
+                  <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
+                    {para.trim()}
+                  </Typography>
+                ))}
+              </Stack>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, py: 1.75 }}>
+              <Button onClick={() => setReadMoreEvent(null)}>Close</Button>
+              <Button
+                component={RouterLink}
+                to={`/book/${readMoreEvent.slug || readMoreEvent.id}`}
+                variant="contained"
+                startIcon={<ConfirmationNumberIcon />}
+                onClick={() => setReadMoreEvent(null)}
+              >
+                Buy Tickets
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </Stack>
   );
 }

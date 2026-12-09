@@ -132,9 +132,13 @@ export const staffApi = {
     });
   },
 
-  markPaid(bookingId: string): Promise<BookingRecord> {
+  markPaid(
+    bookingId: string,
+    paymentMethod: 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED' = 'CASH',
+  ): Promise<BookingRecord> {
     return request<BookingRecord>(`/volunteers/bookings/${encodeURIComponent(bookingId)}/paid`, {
       method: 'PATCH',
+      body: JSON.stringify({ paymentMethod }),
     });
   },
 

@@ -164,9 +164,9 @@ export interface PayerDetails {
 }
 
 /**
- * Simulated payment method options.
+ * Payment method options (simulated online methods, counter reservation, or cash collected at gate).
  */
-export type PaymentMethod = 'CARD_SIMULATED' | 'UPI_SIMULATED' | 'COUNTER_RESERVED';
+export type PaymentMethod = 'CARD_SIMULATED' | 'UPI_SIMULATED' | 'COUNTER_RESERVED' | 'CASH';
 
 /**
  * Lifecycle status of a booking.
@@ -203,6 +203,14 @@ export interface BookingRecord {
   notes?: string;
   /** Storage key/path for the generated confirmation receipt artifact. */
   receiptStorageKey?: string;
+  /** Staff user ID who recorded a door/counter payment (e.g., cash collected at gate). */
+  paidByUserId?: string;
+  /** Staff username who recorded the payment. */
+  paidByUsername?: string;
+  /** Staff full name who recorded the payment. */
+  paidByFullName?: string;
+  /** ISO timestamp when a pending booking was paid at the door. */
+  paidAt?: string;
   /** Whether volunteers at the door have checked this group in. */
   checkedIn: boolean;
   /** List of festival day IDs for which this booking has been checked in. */
