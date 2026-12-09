@@ -53,17 +53,49 @@ function buildSynopsis(description: string, maxLength = MAX_SYNOPSIS_LENGTH): {
   return { text: `${trimmed}...`, isTruncated: true };
 }
 
+const INTL_LOCALE_MAP: Record<string, string> = {
+  en: 'en-US',
+  hi: 'hi-IN',
+  gu: 'gu-IN',
+  bn: 'bn-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  kn: 'kn-IN',
+  ml: 'ml-IN',
+};
+
 function formatEventDatesLabel(
   ev: FestivalPricingConfig,
   t: (key: string, options?: Record<string, unknown>) => string,
+  language: string,
 ): string {
   const activeDays = ev.festivalDays.filter((d) => d.isActive);
   if (activeDays.length === 0) return t('home.datesTbd');
-  const range =
-    activeDays.length > 1
-      ? `${activeDays[0].date} – ${activeDays[activeDays.length - 1].date}`
-      : activeDays[0].date;
-  return `${t('home.daysCount', { count: activeDays.length })} (${range})`;
+
+  const startStr = activeDays[0].date;
+  const endStr = activeDays[activeDays.length - 1].date;
+  const startDate = new Date(`${startStr}T00:00:00`);
+  const endDate = new Date(`${endStr}T00:00:00`);
+
+  let range = activeDays.length > 1 ? `${startStr} – ${endStr}` : startStr;
+  if (!Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime())) {
+    const intlLocale = INTL_LOCALE_MAP[language] ?? 'en-US';
+    const formatter = new Intl.DateTimeFormat(intlLocale, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    if (activeDays.length > 1 && startStr !== endStr) {
+      range =
+        typeof formatter.formatRange === 'function'
+          ? formatter.formatRange(startDate, endDate)
+          : `${formatter.format(startDate)} – ${formatter.format(endDate)}`;
+    } else {
+      range = formatter.format(startDate);
+    }
+  }
+
+  return `${t('home.daysCount', { count: activeDays.length })} • ${range}`;
 }
 
 /**
@@ -73,7 +105,7 @@ function formatEventDatesLabel(
  *    a fixed-height, always-scrollable "Read more" description dialog.
  */
 export function HomePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [events, setEvents] = useState<FestivalPricingConfig[]>([]);
@@ -457,7 +489,7 @@ export function HomePage() {
                     <Chip
                       size="small"
                       icon={<CalendarMonthIcon />}
-                      label={formatEventDatesLabel(ev, t)}
+                      label={formatEventDatesLabel(ev, t, i18n.language)}
                     />
                   </Stack>
 
@@ -563,7 +595,7 @@ export function HomePage() {
               <Chip
                 size="small"
                 icon={<CalendarMonthIcon />}
-                label={formatEventDatesLabel(readMoreEvent, t)}
+                label={formatEventDatesLabel(readMoreEvent, t, i18n.language)}
               />
             </Stack>
             {modalGallery.length > 0 && (
