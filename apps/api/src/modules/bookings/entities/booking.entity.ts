@@ -71,6 +71,9 @@ export class BookingEntity {
   @Column({ type: 'jsonb', default: [] })
   checkedInDays!: string[];
 
+  @Column({ type: 'jsonb', default: [] })
+  distributedProductIds!: string[];
+
   @Column({ type: 'timestamptz', nullable: true })
   checkedInAt?: Date | null;
 
@@ -101,6 +104,7 @@ export class BookingEntity {
       paidAt: this.paidAt ? this.paidAt.toISOString() : undefined,
       checkedIn: this.checkedIn,
       checkedInDays: this.checkedInDays ?? [],
+      distributedProductIds: this.distributedProductIds ?? [],
       checkedInAt: this.checkedInAt ? this.checkedInAt.toISOString() : undefined,
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.updatedAt.toISOString(),

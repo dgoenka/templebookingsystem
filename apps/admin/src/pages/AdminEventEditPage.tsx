@@ -1,0 +1,148 @@
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import type { FestivalPricingConfig } from '@garba/shared';
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { AdminConfigForm } from '../components/organisms/AdminConfigForm';
+import { staffApi } from '../services/staffApi';
+
+function createNewEventTemplate(): FestivalPricingConfig {
+  return {
+    id: 'new',
+    slug: '',
+    festivalName: 'New Temple Event',
+    tagline: '',
+    shortTagline: '',
+    description: '',
+    heroImageUrl: '/images/garba-hero.jpg',
+    galleryImageUrls: ['/images/garba-hero.jpg'],
+    addonLabel: 'Add-On Product',
+    products: [
+      {
+        id: `prod-${Date.now()}`,
+        name: 'Add-On Product',
+        price: 5,
+        isOpenForDistribution: false,
+      },
+    ],
+    isPublished: true,
+    displayOrder: 1,
+    currency: 'USD',
+    adultMinAge: 12,
+    childMinAge: 5,
+    payerMinAge: 18,
+    dayPassAdultPrice: 15,
+    dayPassChildPrice: 8,
+    allDaysAdultPrice: 50,
+    allDaysChildPrice: 25,
+    familyPassPrice: 40,
+    familyPassAdults: 2,
+    familyPassChildren: 2,
+    dandiyaStickPrice: 5,
+    festivalDays: [
+      {
+        id: `day-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        label: 'Day 1',
+        isActive: true,
+        isOpenForCheckIn: false,
+      },
+    ],
+  };
+}
+
+/**
+ * Detail page for configuring a single event (or creating a new event at `/config/new`).
+ */
+export function AdminEventEditPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const isNew = id === 'new';
+
+  const [config, setConfig] = useState<FestivalPricingConfig | null>(() =>
+    isNew ? createNewEventTemplate() : null,
+  );
+  const [loading, setLoading] = useState(!isNew);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isNew || !id) {
+      setConfig(createNewEventTemplate());
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    (async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const list = await staffApi.listAllEvents();
+        const found = list.find((e) => e.id === id);
+        if (!found) {
+          if (active) setError('Event not found');
+        } else if (active) {
+          setConfig(found);
+        }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load event');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [id, isNew]);
+
+  const handleSave = async (updated: Partial<FestivalPricingConfig>) => {
+    if (isNew) {
+      const created = await staffApi.createEvent(updated);
+      navigate(`/config/${created.id}`, { replace: true });
+    } else if (config) {
+      const saved = await staffApi.updateEvent(config.id, updated);
+      setConfig(saved);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (error || !config) {
+    return (
+      <Stack spacing={2}>
+        <Button component={RouterLink} to="/config" startIcon={<ArrowBackIcon />} sx={{ alignSelf: 'flex-start' }}>
+          Back to Events
+        </Button>
+        <Alert severity="error">{error ?? 'Configuration unavailable'}</Alert>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack spacing={3}>
+      <Box>
+        <Button
+          component={RouterLink}
+          to="/config"
+          size="small"
+          startIcon={<ArrowBackIcon />}
+          sx={{ mb: 0.5, px: 0 }}
+        >
+          Back to Events
+        </Button>
+        <Typography variant="h4" component="h1">
+          {isNew ? 'Create New Event' : `Configure: ${config.festivalName}`}
+        </Typography>
+      </Box>
+
+      <AdminConfigForm key={config.id} config={config} onSave={handleSave} />
+    </Stack>
+  );
+}

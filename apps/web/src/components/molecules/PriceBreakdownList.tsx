@@ -47,11 +47,13 @@ export function PriceBreakdownList({ pricing, config }: PriceBreakdownListProps)
 
       <Stack spacing={1}>
         {pricing.lineItems.map((item, idx) => {
-          const label = t(`lineItems.${item.key}`, {
-            minAge: config.childMinAge,
-            adults: config.familyPassAdults,
-            children: config.familyPassChildren,
-          });
+          const label =
+            item.productName ??
+            t(`lineItems.${item.key}`, {
+              minAge: config.childMinAge,
+              adults: config.familyPassAdults,
+              children: config.familyPassChildren,
+            });
           return (
             <Box
               key={`${item.key}-${item.dayId ?? 'global'}-${idx}`}

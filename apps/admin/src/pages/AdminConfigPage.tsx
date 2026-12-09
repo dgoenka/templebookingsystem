@@ -1,65 +1,42 @@
-import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Stack,
+  Typography,
+} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import type { FestivalPricingConfig } from '@garba/shared';
+import EditIcon from '@mui/icons-material/Edit';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
+import { getEventProducts, getLatestOpenedDay, type FestivalPricingConfig } from '@garba/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { AdminConfigForm } from '../components/organisms/AdminConfigForm';
+import { Link as RouterLink } from 'react-router-dom';
 import { staffApi } from '../services/staffApi';
 
-const NEW_EVENT_TEMPLATE: FestivalPricingConfig = {
-  id: 'new',
-  slug: '',
-  festivalName: 'New Temple Event',
-  tagline: '',
-  shortTagline: '',
-  description: '',
-  heroImageUrl: '/images/garba-hero.jpg',
-  galleryImageUrls: ['/images/garba-hero.jpg'],
-  addonLabel: 'Add-On Product',
-  isPublished: true,
-  displayOrder: 1,
-  currency: 'USD',
-  adultMinAge: 12,
-  childMinAge: 5,
-  payerMinAge: 18,
-  dayPassAdultPrice: 15,
-  dayPassChildPrice: 8,
-  allDaysAdultPrice: 50,
-  allDaysChildPrice: 25,
-  familyPassPrice: 40,
-  familyPassAdults: 2,
-  familyPassChildren: 2,
-  dandiyaStickPrice: 5,
-  festivalDays: [
-    {
-      id: `day-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
-      label: 'Day 1',
-      isActive: true,
-    },
-  ],
-};
-
 /**
- * Multi-event CMS page allowing Admin users to add/edit events, descriptions,
- * images, add-on products, cost structures, age thresholds, and dates.
+ * Multi-event CMS landing page listing all configured events with actions to:
+ * 1. Edit Event Config
+ * 2. Manage Days & Product Distribution
+ * 3. Duplicate Event
  */
 export function AdminConfigPage() {
   const [events, setEvents] = useState<FestivalPricingConfig[]>([]);
-  const [selectedId, setSelectedId] = useState<string>('new');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadEvents = useCallback(async (preferId?: string) => {
+  const loadEvents = useCallback(async () => {
     try {
       setError(null);
       const list = await staffApi.listAllEvents();
       setEvents(list);
-      if (preferId && list.some((e) => e.id === preferId)) {
-        setSelectedId(preferId);
-      } else if (list.length > 0) {
-        setSelectedId((prev) => (list.some((e) => e.id === prev) ? prev : list[0].id));
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events');
     } finally {
@@ -71,28 +48,34 @@ export function AdminConfigPage() {
     void loadEvents();
   }, [loadEvents]);
 
-  const activeConfig =
-    selectedId === 'new'
-      ? NEW_EVENT_TEMPLATE
-      : events.find((e) => e.id === selectedId) ?? events[0] ?? null;
-
-  const handleSave = async (updated: Partial<FestivalPricingConfig>) => {
-    if (selectedId === 'new') {
-      const created = await staffApi.createEvent(updated);
-      await loadEvents(created.id);
-    } else if (activeConfig) {
-      const saved = await staffApi.updateEvent(activeConfig.id, updated);
-      await loadEvents(saved.id);
+  const handleDuplicate = async (ev: FestivalPricingConfig) => {
+    try {
+      setBusyId(ev.id);
+      setError(null);
+      setNotice(null);
+      const created = await staffApi.duplicateEvent(ev.id);
+      setNotice(`Duplicated "${ev.festivalName}" as "${created.festivalName}" (Draft).`);
+      await loadEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to duplicate event');
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleDelete = async () => {
-    if (!activeConfig || activeConfig.id === 'new' || events.length <= 1) return;
+  const handleDelete = async (ev: FestivalPricingConfig) => {
+    if (events.length <= 1) return;
     try {
-      await staffApi.deleteEvent(activeConfig.id);
+      setBusyId(ev.id);
+      setError(null);
+      setNotice(null);
+      await staffApi.deleteEvent(ev.id);
+      setNotice(`Deleted "${ev.festivalName}".`);
       await loadEvents();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete event');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -104,56 +87,133 @@ export function AdminConfigPage() {
     );
   }
 
-  if (!activeConfig) {
-    return <Alert severity="error">{error ?? 'Configuration unavailable'}</Alert>;
-  }
-
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4" component="h1">
-          Events & Pricing CMS
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Add events with custom dates, descriptions, images, add-on products, and cost structures.
-        </Typography>
-      </Box>
-
-      {error && <Alert severity="error">{error}</Alert>}
-
-      <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center" useFlexGap>
-        {events.map((ev) => (
-          <Chip
-            key={ev.id}
-            clickable
-            color={selectedId === ev.id ? 'primary' : 'default'}
-            variant={selectedId === ev.id ? 'filled' : 'outlined'}
-            label={`${ev.festivalName}${ev.isPublished === false ? ' (Draft)' : ''}`}
-            onClick={() => setSelectedId(ev.id)}
-          />
-        ))}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 2,
+        }}
+      >
+        <Box>
+          <Typography variant="h4" component="h1">
+            Events & Pricing CMS
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Manage temple events, pricing structures, check-in days, and product distribution.
+          </Typography>
+        </Box>
         <Button
-          size="small"
-          variant={selectedId === 'new' ? 'contained' : 'outlined'}
+          component={RouterLink}
+          to="/config/new"
+          variant="contained"
           startIcon={<AddIcon />}
-          onClick={() => setSelectedId('new')}
         >
           New Event
         </Button>
-        {selectedId !== 'new' && events.length > 1 && (
-          <Button
-            size="small"
-            color="error"
-            variant="text"
-            startIcon={<DeleteOutlineIcon />}
-            onClick={handleDelete}
-          >
-            Delete Event
-          </Button>
-        )}
-      </Stack>
+      </Box>
 
-      <AdminConfigForm key={activeConfig.id} config={activeConfig} onSave={handleSave} />
+      {error && <Alert severity="error">{error}</Alert>}
+      {notice && <Alert severity="success">{notice}</Alert>}
+
+      <Stack spacing={2}>
+        {events.map((ev) => {
+          const products = getEventProducts(ev);
+          const latestOpenDay = getLatestOpenedDay(ev.festivalDays);
+          const isBusy = busyId === ev.id;
+
+          return (
+            <Card key={ev.id}>
+              <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+                <Stack
+                  direction={{ xs: 'column', md: 'row' }}
+                  justifyContent="space-between"
+                  alignItems={{ xs: 'stretch', md: 'center' }}
+                  spacing={2}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.75}>
+                      <Typography variant="h6" fontWeight={800}>
+                        {ev.festivalName}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        color={ev.isPublished === false ? 'default' : 'success'}
+                        label={ev.isPublished === false ? 'Draft' : 'Published'}
+                      />
+                      {latestOpenDay && (
+                        <Chip
+                          size="small"
+                          color="primary"
+                          variant="outlined"
+                          label={`Check-In Open: ${latestOpenDay.label.split(' - ')[0]}`}
+                        />
+                      )}
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {ev.festivalDays.length} day(s) • {products.length} product(s):{' '}
+                      {products.map((p) => `${p.name} (${ev.currency} ${p.price})`).join(', ')}
+                    </Typography>
+                  </Box>
+
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    alignItems={{ xs: 'stretch', sm: 'center' }}
+                    flexWrap="wrap"
+                    useFlexGap
+                  >
+                    <Button
+                      component={RouterLink}
+                      to={`/config/${ev.id}`}
+                      variant="contained"
+                      size="small"
+                      startIcon={<EditIcon />}
+                      disabled={isBusy}
+                    >
+                      Configure
+                    </Button>
+                    <Button
+                      component={RouterLink}
+                      to={`/config/${ev.id}/distribution`}
+                      variant="outlined"
+                      size="small"
+                      startIcon={<EventAvailableIcon />}
+                      disabled={isBusy}
+                    >
+                      Days & Distribution
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<ContentCopyIcon />}
+                      disabled={isBusy}
+                      onClick={() => void handleDuplicate(ev)}
+                    >
+                      Duplicate
+                    </Button>
+                    {events.length > 1 && (
+                      <Button
+                        variant="text"
+                        color="error"
+                        size="small"
+                        startIcon={<DeleteOutlineIcon />}
+                        disabled={isBusy}
+                        onClick={() => void handleDelete(ev)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </Stack>
+                </Stack>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </Stack>
     </Stack>
   );
 }

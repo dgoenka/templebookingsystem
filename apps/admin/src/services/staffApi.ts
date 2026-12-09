@@ -120,6 +120,40 @@ export const staffApi = {
     });
   },
 
+  duplicateEvent(id: string): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(`/config/events/${encodeURIComponent(id)}/duplicate`, {
+      method: 'POST',
+    });
+  },
+
+  toggleDayCheckIn(
+    eventId: string,
+    dayId: string,
+    isOpen: boolean,
+  ): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(
+      `/config/events/${encodeURIComponent(eventId)}/days/${encodeURIComponent(dayId)}/check-in`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ isOpen }),
+      },
+    );
+  },
+
+  toggleProductDistribution(
+    eventId: string,
+    productId: string,
+    isOpen: boolean,
+  ): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(
+      `/config/events/${encodeURIComponent(eventId)}/products/${encodeURIComponent(productId)}/distribution`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ isOpen }),
+      },
+    );
+  },
+
   listVolunteerBookings(params: {
     search?: string;
     status?: string;
@@ -143,6 +177,17 @@ export const staffApi = {
     return request<BookingRecord>(`/volunteers/bookings/${encodeURIComponent(bookingId)}/check-in`, {
       method: 'PATCH',
       body: JSON.stringify({ checkedIn, dayId }),
+    });
+  },
+
+  setProductDistributed(
+    bookingId: string,
+    productId: string,
+    distributed: boolean,
+  ): Promise<BookingRecord> {
+    return request<BookingRecord>(`/volunteers/bookings/${encodeURIComponent(bookingId)}/distribute`, {
+      method: 'PATCH',
+      body: JSON.stringify({ productId, distributed }),
     });
   },
 

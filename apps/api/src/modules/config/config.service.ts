@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import * as crypto from 'node:crypto';
 import { Repository } from 'typeorm';
-import type { FestivalDay, FestivalPricingConfig } from '@garba/shared';
+import type { EventProduct, FestivalDay, FestivalPricingConfig } from '@garba/shared';
 import { FestivalConfigEntity } from './entities/festival-config.entity';
 import type { UpdateFestivalConfigDto } from './dto/update-config.dto';
 
@@ -86,6 +87,28 @@ export class FestivalConfigService {
         first.addonLabel = 'Dandiya Sticks';
         dirty = true;
       }
+      if (!first.products || first.products.length === 0) {
+        first.products = [
+          {
+            id: 'product-dandiya',
+            name: first.addonLabel || 'Dandiya Sticks',
+            price: first.dandiyaStickPrice ?? 5,
+            isOpenForDistribution: false,
+          },
+        ];
+        dirty = true;
+      }
+      if (
+        first.festivalDays.length > 0 &&
+        !first.festivalDays.some((d) => d.isOpenForCheckIn !== undefined)
+      ) {
+        first.festivalDays = first.festivalDays.map((d, idx) =>
+          idx === 0
+            ? { ...d, isOpenForCheckIn: true, openedAt: new Date().toISOString() }
+            : d,
+        );
+        dirty = true;
+      }
       if (dirty) {
         return this.configRepo.save(first);
       }
@@ -101,6 +124,14 @@ export class FestivalConfigService {
       heroImageUrl: '/images/garba-hero.jpg',
       galleryImageUrls: ['/images/garba-hero.jpg', '/images/garba-dandiya.jpg'],
       addonLabel: 'Dandiya Sticks',
+      products: [
+        {
+          id: 'product-dandiya',
+          name: 'Dandiya Sticks',
+          price: 5,
+          isOpenForDistribution: false,
+        },
+      ],
       isPublished: true,
       displayOrder: 0,
       currency: 'USD',
@@ -162,7 +193,18 @@ export class FestivalConfigService {
         dto.galleryImageUrls && dto.galleryImageUrls.length > 0
           ? dto.galleryImageUrls
           : ['/images/garba-hero.jpg'],
-      addonLabel: dto.addonLabel?.trim() || 'Add-On Pair',
+      addonLabel: dto.products?.[0]?.name?.trim() || dto.addonLabel?.trim() || 'Add-On Pair',
+      products:
+        dto.products && dto.products.length > 0
+          ? dto.products
+          : [
+              {
+                id: `prod-${crypto.randomUUID().slice(0, 8)}`,
+                name: dto.addonLabel?.trim() || 'Add-On Pair',
+                price: dto.dandiyaStickPrice ?? 5,
+                isOpenForDistribution: false,
+              },
+            ],
       isPublished: dto.isPublished ?? true,
       displayOrder: dto.displayOrder ?? 10,
       currency: dto.currency ?? 'USD',
@@ -207,7 +249,153 @@ export class FestivalConfigService {
       throw new NotFoundException(`Event ${id} not found`);
     }
     const merged = this.configRepo.merge(existing, dto);
+    if (merged.products && merged.products.length > 0) {
+      merged.addonLabel = merged.products[0].name;
+      merged.dandiyaStickPrice = merged.products[0].price;
+    }
     return this.configRepo.save(merged);
+  }
+
+  /**
+   * Duplicates an existing event with fresh IDs for the event, days, and products,
+   * appending "(Copy)" to the title for clarity.
+   */
+  async duplicateEvent(id: string): Promise<FestivalPricingConfig> {
+    const source = await this.configRepo.findOne({ where: { id } });
+    if (!source) {
+      throw new NotFoundException(`Event ${id} not found`);
+    }
+
+    const baseName = `${source.festivalName} (Copy)`;
+    const existingNames = new Set(
+      (await this.configRepo.find()).map((e) => e.festivalName.toLowerCase()),
+    );
+    let candidateName = baseName;
+    let counter = 2;
+    while (existingNames.has(candidateName.toLowerCase())) {
+      candidateName = `${source.festivalName} (Copy ${counter})`;
+      counter += 1;
+    }
+
+    const suffix = crypto.randomUUID().slice(0, 6);
+    const slug = `${slugifyEventName(candidateName) || 'event'}-${suffix}`;
+
+    const clonedDays = (source.festivalDays ?? []).map((day) => ({
+      ...day,
+      id: `day-${crypto.randomUUID().slice(0, 8)}`,
+      isOpenForCheckIn: false,
+      openedAt: undefined,
+    }));
+
+    const sourceProducts: EventProduct[] =
+      source.products && source.products.length > 0
+        ? source.products
+        : [
+            {
+              id: 'product-dandiya',
+              name: source.addonLabel || 'Dandiya Sticks',
+              price: source.dandiyaStickPrice ?? 5,
+              isOpenForDistribution: false,
+            },
+          ];
+
+    const clonedProducts = sourceProducts.map((prod) => ({
+      ...prod,
+      id: `prod-${crypto.randomUUID().slice(0, 8)}`,
+      isOpenForDistribution: false,
+    }));
+
+    const duplicate = this.configRepo.create({
+      slug,
+      festivalName: candidateName,
+      tagline: source.tagline,
+      shortTagline: source.shortTagline,
+      description: source.description,
+      heroImageUrl: source.heroImageUrl,
+      galleryImageUrls: [...(source.galleryImageUrls ?? [])],
+      addonLabel: clonedProducts[0]?.name ?? source.addonLabel,
+      products: clonedProducts,
+      isPublished: false,
+      displayOrder: source.displayOrder + 1,
+      currency: source.currency,
+      adultMinAge: source.adultMinAge,
+      childMinAge: source.childMinAge,
+      payerMinAge: source.payerMinAge,
+      dayPassAdultPrice: source.dayPassAdultPrice,
+      dayPassChildPrice: source.dayPassChildPrice,
+      allDaysAdultPrice: source.allDaysAdultPrice,
+      allDaysChildPrice: source.allDaysChildPrice,
+      familyPassPrice: source.familyPassPrice,
+      familyPassAdults: source.familyPassAdults,
+      familyPassChildren: source.familyPassChildren,
+      dandiyaStickPrice: clonedProducts[0]?.price ?? source.dandiyaStickPrice,
+      festivalDays: clonedDays,
+    });
+
+    return this.configRepo.save(duplicate);
+  }
+
+  /**
+   * Opens or closes a festival day for gate check-in.
+   */
+  async setDayCheckInOpen(
+    eventId: string,
+    dayId: string,
+    isOpen: boolean,
+  ): Promise<FestivalPricingConfig> {
+    const existing = await this.configRepo.findOne({ where: { id: eventId } });
+    if (!existing) {
+      throw new NotFoundException(`Event ${eventId} not found`);
+    }
+    const found = existing.festivalDays.some((d) => d.id === dayId);
+    if (!found) {
+      throw new NotFoundException(`Day ${dayId} not found on event ${eventId}`);
+    }
+    const nowIso = new Date().toISOString();
+    existing.festivalDays = existing.festivalDays.map((d) =>
+      d.id === dayId
+        ? {
+            ...d,
+            isOpenForCheckIn: isOpen,
+            openedAt: isOpen ? nowIso : undefined,
+          }
+        : d,
+    );
+    return this.configRepo.save(existing);
+  }
+
+  /**
+   * Opens or closes an event product for gate distribution.
+   */
+  async setProductDistributionOpen(
+    eventId: string,
+    productId: string,
+    isOpen: boolean,
+  ): Promise<FestivalPricingConfig> {
+    const existing = await this.configRepo.findOne({ where: { id: eventId } });
+    if (!existing) {
+      throw new NotFoundException(`Event ${eventId} not found`);
+    }
+    const products: EventProduct[] =
+      existing.products && existing.products.length > 0
+        ? existing.products
+        : [
+            {
+              id: 'product-dandiya',
+              name: existing.addonLabel || 'Dandiya Sticks',
+              price: existing.dandiyaStickPrice ?? 5,
+              isOpenForDistribution: false,
+            },
+          ];
+
+    const found = products.some((p) => p.id === productId);
+    if (!found) {
+      throw new NotFoundException(`Product ${productId} not found on event ${eventId}`);
+    }
+    existing.products = products.map((p) =>
+      p.id === productId ? { ...p, isOpenForDistribution: isOpen } : p,
+    );
+    return this.configRepo.save(existing);
   }
 
   async deleteEvent(id: string): Promise<{ deleted: true }> {

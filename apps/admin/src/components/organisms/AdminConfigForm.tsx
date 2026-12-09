@@ -15,7 +15,12 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
-import type { FestivalDay, FestivalPricingConfig } from '@garba/shared';
+import {
+  getEventProducts,
+  type EventProduct,
+  type FestivalDay,
+  type FestivalPricingConfig,
+} from '@garba/shared';
 import { useState } from 'react';
 
 export interface AdminConfigFormProps {
@@ -28,10 +33,51 @@ export interface AdminConfigFormProps {
  * currency, and active festival nights dynamically.
  */
 export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
-  const [form, setForm] = useState<FestivalPricingConfig>(config);
+  const [form, setForm] = useState<FestivalPricingConfig>(() => ({
+    ...config,
+    products: getEventProducts(config),
+  }));
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const products = form.products ?? [];
+
+  const syncPrimaryProduct = (nextProducts: EventProduct[]): Partial<FestivalPricingConfig> => ({
+    products: nextProducts,
+    addonLabel: nextProducts[0]?.name ?? form.addonLabel,
+    dandiyaStickPrice: nextProducts[0]?.price ?? form.dandiyaStickPrice,
+  });
+
+  const updateProduct = (index: number, patch: Partial<EventProduct>) => {
+    setForm((prev) => {
+      const nextProducts = [...(prev.products ?? [])];
+      nextProducts[index] = { ...nextProducts[index], ...patch };
+      return { ...prev, ...syncPrimaryProduct(nextProducts) };
+    });
+  };
+
+  const addProduct = () => {
+    setForm((prev) => {
+      const nextProducts = [
+        ...(prev.products ?? []),
+        {
+          id: `prod-${Date.now()}`,
+          name: 'New Product',
+          price: 5,
+          isOpenForDistribution: false,
+        },
+      ];
+      return { ...prev, ...syncPrimaryProduct(nextProducts) };
+    });
+  };
+
+  const removeProduct = (index: number) => {
+    setForm((prev) => {
+      const nextProducts = (prev.products ?? []).filter((_, idx) => idx !== index);
+      return { ...prev, ...syncPrimaryProduct(nextProducts) };
+    });
+  };
 
   const updateNumber = (field: keyof FestivalPricingConfig, val: string) => {
     setForm((prev) => ({ ...prev, [field]: Number(val) || 0 }));
@@ -161,7 +207,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Hero Image URL"
@@ -169,7 +215,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   onChange={(e) => setForm((p) => ({ ...p, heroImageUrl: e.target.value }))}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label="Gallery Image URLs (comma-separated)"
@@ -183,14 +229,6 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                         .filter(Boolean),
                     }))
                   }
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
-                <TextField
-                  fullWidth
-                  label="Add-On Product Label"
-                  value={form.addonLabel ?? 'Dandiya Sticks'}
-                  onChange={(e) => setForm((p) => ({ ...p, addonLabel: e.target.value }))}
                 />
               </Grid>
 
@@ -259,7 +297,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   type="number"
@@ -268,7 +306,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   onChange={(e) => updateNumber('familyPassPrice', e.target.value)}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   type="number"
@@ -277,7 +315,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   onChange={(e) => updateNumber('familyPassAdults', e.target.value)}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
                   fullWidth
                   type="number"
@@ -286,16 +324,58 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   onChange={(e) => updateNumber('familyPassChildren', e.target.value)}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <TextField
-                  fullWidth
-                  type="number"
-                  label="Dandiya Stick Pair Price"
-                  value={form.dandiyaStickPrice}
-                  onChange={(e) => updateNumber('dandiyaStickPrice', e.target.value)}
-                />
-              </Grid>
             </Grid>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent sx={{ p: 3 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="h6">Event Products (Add-Ons)</Typography>
+              <Button startIcon={<AddIcon />} onClick={addProduct} variant="outlined" size="small">
+                Add Product
+              </Button>
+            </Box>
+
+            <Stack spacing={1.5}>
+              {products.map((prod, idx) => (
+                <Grid container spacing={1.5} key={prod.id} alignItems="center">
+                  <Grid size={{ xs: 12, sm: 7 }}>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      label="Product Name"
+                      value={prod.name}
+                      onChange={(e) => updateProduct(idx, { name: e.target.value })}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 8, sm: 4 }}>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      type="number"
+                      label={`Price (${form.currency})`}
+                      value={prod.price}
+                      onChange={(e) => updateProduct(idx, { price: Number(e.target.value) || 0 })}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 4, sm: 1 }}>
+                    <IconButton
+                      color="error"
+                      onClick={() => removeProduct(idx)}
+                      aria-label={`Remove ${prod.name}`}
+                    >
+                      <DeleteIcon />
+                    </IconButton>
+                  </Grid>
+                </Grid>
+              ))}
+              {products.length === 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  No products configured for this event. Click &quot;Add Product&quot; to add one.
+                </Typography>
+              )}
+            </Stack>
           </CardContent>
         </Card>
 

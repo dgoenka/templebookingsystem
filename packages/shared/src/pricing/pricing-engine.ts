@@ -1,9 +1,43 @@
 import type {
   BookingSelectionInput,
+  EventProduct,
+  FestivalDay,
   FestivalPricingConfig,
   PricingBreakdown,
   PricingLineItem,
 } from '../models/festival.models';
+
+/**
+ * Returns the latest opened festival day for gate check-in, if any.
+ */
+export function getLatestOpenedDay(days: FestivalDay[]): FestivalDay | undefined {
+  const opened = days.filter((d) => d.isOpenForCheckIn);
+  if (opened.length === 0) return undefined;
+  return [...opened].sort((a, b) => {
+    const tA = a.openedAt ? Date.parse(a.openedAt) : 0;
+    const tB = b.openedAt ? Date.parse(b.openedAt) : 0;
+    return tA - tB;
+  })[opened.length - 1];
+}
+
+/**
+ * Returns the configured products for an event, falling back to the legacy Dandiya add-on.
+ */
+export function getEventProducts(
+  config: Pick<FestivalPricingConfig, 'products' | 'addonLabel' | 'dandiyaStickPrice'>,
+): EventProduct[] {
+  if (config.products && config.products.length > 0) {
+    return config.products;
+  }
+  return [
+    {
+      id: 'product-dandiya',
+      name: config.addonLabel?.trim() || 'Dandiya Sticks',
+      price: config.dandiyaStickPrice ?? 0,
+      isOpenForDistribution: false,
+    },
+  ];
+}
 
 /**
  * Rounds currency values to 2 decimal places to avoid floating-point drift.
@@ -192,16 +226,43 @@ export function calculateBookingPrice(
     }
   }
 
-  // 3. Dandiya Sticks
-  if (dandiyaPairs > 0) {
-    const subtotal = roundCurrency(dandiyaPairs * config.dandiyaStickPrice);
+  // 3. Event Products / Dandiya Sticks
+  const products = getEventProducts(config);
+  let totalProductQty = 0;
+
+  if (selection.productSelections && selection.productSelections.length > 0) {
+    const productMap = new Map(products.map((p) => [p.id, p]));
+    for (const item of selection.productSelections) {
+      const qty = toNonNegativeInt(item.quantity);
+      if (qty <= 0) continue;
+      const product = productMap.get(item.productId);
+      if (!product) continue;
+      const subtotal = roundCurrency(qty * product.price);
+      lineItems.push({
+        key: 'dandiya_sticks',
+        productId: product.id,
+        productName: product.name,
+        quantity: qty,
+        unitPrice: product.price,
+        subtotal,
+      });
+      totalAmount += subtotal;
+      totalProductQty += qty;
+    }
+  } else if (dandiyaPairs > 0) {
+    const primaryProduct = products[0];
+    const unitPrice = primaryProduct ? primaryProduct.price : config.dandiyaStickPrice;
+    const subtotal = roundCurrency(dandiyaPairs * unitPrice);
     lineItems.push({
       key: 'dandiya_sticks',
+      productId: primaryProduct?.id ?? 'product-dandiya',
+      productName: primaryProduct?.name ?? (config.addonLabel || 'Dandiya Sticks'),
       quantity: dandiyaPairs,
-      unitPrice: config.dandiyaStickPrice,
+      unitPrice,
       subtotal,
     });
     totalAmount += subtotal;
+    totalProductQty = dandiyaPairs;
   }
 
   // 4. Smart hint: if user picked individual passes on enough days that All-Days is cheaper
@@ -225,7 +286,7 @@ export function calculateBookingPrice(
     totalHeadcountSummary: {
       allDaysPeople: allDaysAdults + allDaysChildren + allDaysInfants,
       maxSingleDayPeople,
-      dandiyaPairs,
+      dandiyaPairs: totalProductQty,
     },
     totalAmount: roundCurrency(totalAmount),
     currency: config.currency,

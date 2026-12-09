@@ -10,7 +10,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import type { FestivalDay } from '@garba/shared';
+import type { EventProduct, FestivalDay } from '@garba/shared';
 
 /**
  * DTO representing a single configurable festival night.
@@ -31,6 +31,39 @@ export class FestivalDayDto implements FestivalDay {
   @ApiProperty({ example: true })
   @IsBoolean()
   isActive: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  isOpenForCheckIn?: boolean;
+
+  @ApiPropertyOptional({ example: '2026-10-15T18:00:00.000Z' })
+  @IsOptional()
+  @IsString()
+  openedAt?: string;
+}
+
+/**
+ * DTO representing a configurable product associated with an event.
+ */
+export class EventProductDto implements EventProduct {
+  @ApiProperty({ example: 'product-dandiya' })
+  @IsString()
+  id: string;
+
+  @ApiProperty({ example: 'Dandiya Sticks' })
+  @IsString()
+  name: string;
+
+  @ApiProperty({ example: 5 })
+  @IsNumber()
+  @Min(0)
+  price: number;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  isOpenForDistribution?: boolean;
 }
 
 /**
@@ -77,6 +110,13 @@ export class UpdateFestivalConfigDto {
   @IsOptional()
   @IsString()
   addonLabel?: string;
+
+  @ApiPropertyOptional({ type: [EventProductDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => EventProductDto)
+  products?: EventProductDto[];
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()

@@ -4,6 +4,8 @@ import { PermissionGate } from './components/organisms/PermissionGate';
 import { StaffLayout } from './components/templates/StaffLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminConfigPage } from './pages/AdminConfigPage';
+import { AdminEventDistributionPage } from './pages/AdminEventDistributionPage';
+import { AdminEventEditPage } from './pages/AdminEventEditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
@@ -67,6 +69,22 @@ function StaffRouter() {
           element={
             <PermissionGate permission="config:update">
               <AdminConfigPage />
+            </PermissionGate>
+          }
+        />
+        <Route
+          path="/config/:id"
+          element={
+            <PermissionGate permission="config:update">
+              <AdminEventEditPage />
+            </PermissionGate>
+          }
+        />
+        <Route
+          path="/config/:id/distribution"
+          element={
+            <PermissionGate permission="config:update">
+              <AdminEventDistributionPage />
             </PermissionGate>
           }
         />

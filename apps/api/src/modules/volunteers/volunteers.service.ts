@@ -1,8 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { BookingRecord, StaffUserProfile, VolunteerDashboardStats } from '@garba/shared';
+import {
+  getLatestOpenedDay,
+  type BookingRecord,
+  type StaffUserProfile,
+  type VolunteerDashboardStats,
+} from '@garba/shared';
 import { BookingEntity } from '../bookings/entities/booking.entity';
+import { FestivalConfigService } from '../config/config.service';
 
 /**
  * Filter parameters for the volunteer door check-in list.
@@ -23,6 +29,7 @@ export class VolunteersService {
   constructor(
     @InjectRepository(BookingEntity)
     private readonly bookingRepo: Repository<BookingEntity>,
+    private readonly configService: FestivalConfigService,
   ) {}
 
   /**
@@ -87,31 +94,64 @@ export class VolunteersService {
       throw new BadRequestException('Booking must be marked Paid before check-in');
     }
 
-    if (dayId) {
+    const eventConfig = booking.eventId
+      ? await this.configService.getEventBySlugOrId(booking.eventId)
+      : await this.configService.getActiveConfig();
+    const resolvedDayId = dayId ?? getLatestOpenedDay(eventConfig.festivalDays)?.id;
+
+    if (resolvedDayId) {
       const hasAllDays =
         (booking.selection.allDaysAdults ?? 0) +
           (booking.selection.allDaysChildren ?? 0) +
           (booking.selection.allDaysInfants ?? 0) >
         0;
       const hasDay = booking.selection.daySelections.some(
-        (d) => d.dayId === dayId && d.adults + d.children + d.infants > 0,
+        (d) => d.dayId === resolvedDayId && d.adults + d.children + d.infants > 0,
       );
       if (checkedIn && !hasAllDays && !hasDay) {
         throw new BadRequestException('No ticket for the selected day');
       }
       const nextDays = new Set(booking.checkedInDays ?? []);
       if (checkedIn) {
-        nextDays.add(dayId);
+        nextDays.add(resolvedDayId);
       } else {
-        nextDays.delete(dayId);
+        nextDays.delete(resolvedDayId);
       }
       booking.checkedInDays = [...nextDays];
       booking.checkedIn = booking.checkedInDays.length > 0;
+    } else if (checkedIn) {
+      throw new BadRequestException('No festival day is currently open for check-in');
     } else {
-      booking.checkedIn = checkedIn;
+      booking.checkedIn = false;
     }
 
     booking.checkedInAt = booking.checkedIn ? new Date() : null;
+    const saved = await this.bookingRepo.save(booking);
+    return saved.toRecord();
+  }
+
+  /**
+   * Marks an ordered event product as distributed (or reverts) at the gate.
+   */
+  async setProductDistributed(
+    bookingId: string,
+    productId: string,
+    distributed: boolean,
+  ): Promise<BookingRecord> {
+    const booking = await this.bookingRepo.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException(`Booking ${bookingId} not found`);
+    }
+    if (distributed && booking.status !== 'PAID') {
+      throw new BadRequestException('Booking must be marked Paid before distributing products');
+    }
+    const nextProducts = new Set(booking.distributedProductIds ?? []);
+    if (distributed) {
+      nextProducts.add(productId);
+    } else {
+      nextProducts.delete(productId);
+    }
+    booking.distributedProductIds = [...nextProducts];
     const saved = await this.bookingRepo.save(booking);
     return saved.toRecord();
   }

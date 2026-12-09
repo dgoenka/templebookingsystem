@@ -42,6 +42,16 @@ export class MarkPaidDto {
   paymentMethod?: 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED';
 }
 
+export class DistributeProductDto {
+  @ApiProperty({ example: 'product-dandiya' })
+  @IsString()
+  productId: string;
+
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  distributed: boolean;
+}
+
 /**
  * Controller for temple door volunteers and admins to view paid attendees and manage check-ins.
  * Protected by PBAC permissions (`bookings:read` and `bookings:checkin`).
@@ -114,5 +124,19 @@ export class VolunteersController {
     @Body() dto: CheckInDto,
   ): Promise<BookingRecord> {
     return this.volunteersService.setCheckInStatus(id, dto.checkedIn, dto.dayId);
+  }
+
+  /**
+   * Marks an ordered event product as distributed or reverts distribution at the gate.
+   */
+  @Patch('bookings/:id/distribute')
+  @RequirePermissions('bookings:checkin')
+  @ApiOperation({ summary: 'Toggle gate product distribution for a booking (requires bookings:checkin)' })
+  @ApiResponse({ status: 200, description: 'Updated booking product distribution state.' })
+  async updateDistribution(
+    @Param('id') id: string,
+    @Body() dto: DistributeProductDto,
+  ): Promise<BookingRecord> {
+    return this.volunteersService.setProductDistributed(id, dto.productId, dto.distributed);
   }
 }

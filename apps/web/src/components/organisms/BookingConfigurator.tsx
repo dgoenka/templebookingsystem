@@ -33,6 +33,7 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import SportsKabaddiIcon from '@mui/icons-material/SportsKabaddi';
 import {
   calculateBookingPrice,
+  getEventProducts,
   validateBookingPayload,
   type BookingRecord,
   type BookingSelectionInput,
@@ -347,25 +348,59 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     </Card>
   );
 
-  const dandiyaCard = (
-    <Card>
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <SectionHeader
-          title={t('booking.stepDandiya')}
-          subtitle={t('booking.stepDandiyaDesc')}
-          icon={<SportsKabaddiIcon color="primary" />}
-        />
-        <QuantityStepper
-          label={t('booking.dandiyaLabel')}
-          caption={t('booking.perPair', {
-            price: formatCurrency(config.dandiyaStickPrice, config.currency),
-          })}
-          value={selection.dandiyaPairs}
-          onChange={(dandiyaPairs) => setSelection((s) => ({ ...s, dandiyaPairs }))}
-        />
-      </CardContent>
-    </Card>
-  );
+  const eventProducts = useMemo(() => getEventProducts(config), [config]);
+
+  const getProductQuantity = (productId: string, index: number) => {
+    const found = selection.productSelections?.find((p) => p.productId === productId);
+    if (found) return found.quantity;
+    return index === 0 ? selection.dandiyaPairs : 0;
+  };
+
+  const setProductQuantity = (productId: string, index: number, quantity: number) => {
+    setSelection((prev) => {
+      const base =
+        prev.productSelections && prev.productSelections.length > 0
+          ? prev.productSelections
+          : eventProducts.map((p, idx) => ({
+              productId: p.id,
+              quantity: idx === 0 ? prev.dandiyaPairs : 0,
+            }));
+      const nextSelections = base.some((p) => p.productId === productId)
+        ? base.map((p) => (p.productId === productId ? { ...p, quantity } : p))
+        : [...base, { productId, quantity }];
+      return {
+        ...prev,
+        dandiyaPairs: index === 0 ? quantity : prev.dandiyaPairs,
+        productSelections: nextSelections,
+      };
+    });
+  };
+
+  const dandiyaCard =
+    eventProducts.length > 0 ? (
+      <Card>
+        <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+          <SectionHeader
+            title={t('booking.stepDandiya')}
+            subtitle={t('booking.stepDandiyaDesc')}
+            icon={<SportsKabaddiIcon color="primary" />}
+          />
+          <Stack spacing={1.5}>
+            {eventProducts.map((prod, idx) => (
+              <QuantityStepper
+                key={prod.id}
+                label={prod.name}
+                caption={t('booking.perPair', {
+                  price: formatCurrency(prod.price, config.currency),
+                })}
+                value={getProductQuantity(prod.id, idx)}
+                onChange={(qty) => setProductQuantity(prod.id, idx, qty)}
+              />
+            ))}
+          </Stack>
+        </CardContent>
+      </Card>
+    ) : null;
 
   const payerCard = (
     <Card>

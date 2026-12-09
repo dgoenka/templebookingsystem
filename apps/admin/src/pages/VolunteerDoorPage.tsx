@@ -16,6 +16,7 @@ export function VolunteerDoorPage() {
   const isRegularVolunteer = user?.role === 'VOLUNTEER';
 
   const [config, setConfig] = useState<FestivalPricingConfig | null>(null);
+  const [events, setEvents] = useState<FestivalPricingConfig[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +30,9 @@ export function VolunteerDoorPage() {
     try {
       setError(null);
       const trimmedSearch = search.trim();
-      const [cfg, list] = await Promise.all([
+      const [cfg, allEvents, list] = await Promise.all([
         staffApi.getConfig(),
+        staffApi.listAllEvents().catch(() => [] as FestivalPricingConfig[]),
         isRegularVolunteer && !trimmedSearch
           ? Promise.resolve<BookingRecord[]>([])
           : staffApi.listVolunteerBookings({
@@ -41,6 +43,7 @@ export function VolunteerDoorPage() {
             }),
       ]);
       setConfig(cfg);
+      setEvents(allEvents);
       setBookings(list);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load door list');
@@ -59,6 +62,19 @@ export function VolunteerDoorPage() {
       await fetchData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update check-in');
+    }
+  };
+
+  const handleToggleDistribute = async (
+    bookingId: string,
+    productId: string,
+    distributed: boolean,
+  ) => {
+    try {
+      await staffApi.setProductDistributed(bookingId, productId, distributed);
+      await fetchData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update product distribution');
     }
   };
 
@@ -99,6 +115,7 @@ export function VolunteerDoorPage() {
       <VolunteerDoorBoard
         bookings={bookings}
         config={config}
+        events={events}
         search={search}
         statusFilter={statusFilter}
         checkedInFilter={checkedInFilter}
@@ -108,6 +125,7 @@ export function VolunteerDoorPage() {
         onCheckedInFilterChange={setCheckedInFilter}
         onDayFilterChange={setDayFilter}
         onToggleCheckIn={handleToggleCheckIn}
+        onToggleDistribute={handleToggleDistribute}
         onMarkPaid={handleMarkPaid}
         onFind={() => void fetchData()}
       />

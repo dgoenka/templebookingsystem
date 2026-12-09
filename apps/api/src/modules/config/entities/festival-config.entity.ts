@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import type { FestivalDay, FestivalPricingConfig } from '@garba/shared';
+import type { EventProduct, FestivalDay, FestivalPricingConfig } from '@garba/shared';
 
 /**
  * TypeORM entity storing configurable festival/event pricing, CMS details, age thresholds, and active dates.
@@ -34,6 +34,9 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
 
   @Column({ type: 'varchar', length: 120, default: 'Dandiya Sticks' })
   addonLabel?: string;
+
+  @Column({ type: 'jsonb', default: [] })
+  products?: EventProduct[];
 
   @Column({ type: 'boolean', default: true })
   isPublished: boolean;

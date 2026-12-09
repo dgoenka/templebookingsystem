@@ -12,6 +12,24 @@ export interface FestivalDay {
   label: string;
   /** Whether this day is currently open for booking. */
   isActive: boolean;
+  /** Whether this day is currently opened by Admin for gate check-in. */
+  isOpenForCheckIn?: boolean;
+  /** ISO timestamp when this day was opened for check-in (latest opened day is active). */
+  openedAt?: string;
+}
+
+/**
+ * Configurable product/add-on associated with an event (e.g., Dandiya Sticks).
+ */
+export interface EventProduct {
+  /** Unique product identifier within the event. */
+  id: string;
+  /** Display name of the product (e.g., "Dandiya Sticks"). */
+  name: string;
+  /** Unit price in the event's configured currency. */
+  price: number;
+  /** Whether volunteers can distribute this product at the gate right now. */
+  isOpenForDistribution?: boolean;
 }
 
 /**
@@ -37,6 +55,8 @@ export interface FestivalPricingConfig {
   galleryImageUrls?: string[];
   /** Custom label for the event's add-on product (default: "Dandiya Sticks"). */
   addonLabel?: string;
+  /** Configurable products associated with this event (e.g., Dandiya Sticks). */
+  products?: EventProduct[];
   /** Whether this event is visible on the customer-facing homepage. */
   isPublished?: boolean;
   /** Sort order for displaying events. */
@@ -95,8 +115,10 @@ export interface BookingSelectionInput {
   allDaysInfants: number;
   /** Per-day attendee selections for guests coming on specific days. */
   daySelections: DayAttendeeSelection[];
-  /** Number of Dandiya stick pairs requested. */
+  /** Number of Dandiya stick pairs requested (legacy primary product quantity). */
   dandiyaPairs: number;
+  /** Per-product quantities ordered for this event. */
+  productSelections?: Array<{ productId: string; quantity: number }>;
 }
 
 /**
@@ -117,6 +139,10 @@ export interface PricingLineItem {
   dayId?: string;
   /** Optional human-readable day label. */
   dayLabel?: string;
+  /** Optional product ID for event product line items. */
+  productId?: string;
+  /** Optional human-readable product name. */
+  productName?: string;
   /** Quantity of units (passes, people, or stick pairs). */
   quantity: number;
   /** Unit price in configured currency. */
@@ -217,6 +243,8 @@ export interface BookingRecord {
   checkedIn: boolean;
   /** List of festival day IDs for which this booking has been checked in. */
   checkedInDays?: string[];
+  /** List of event product IDs that have been distributed at the gate. */
+  distributedProductIds?: string[];
   /** ISO timestamp when checked in, if applicable. */
   checkedInAt?: string;
   createdAt: string;

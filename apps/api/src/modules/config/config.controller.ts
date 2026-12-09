@@ -1,11 +1,18 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { IsBoolean } from 'class-validator';
 import type { FestivalPricingConfig } from '@garba/shared';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { FestivalConfigService } from './config.service';
 import { UpdateFestivalConfigDto } from './dto/update-config.dto';
+
+export class ToggleOpenDto {
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  isOpen: boolean;
+}
 
 /**
  * Controller exposing configurable multi-event CMS, pricing, age bands, and dates.
@@ -80,5 +87,40 @@ export class FestivalConfigController {
   @ApiOperation({ summary: 'Delete an event configuration' })
   async deleteEvent(@Param('id') id: string): Promise<{ deleted: true }> {
     return this.configService.deleteEvent(id);
+  }
+
+  @Post('events/:id/duplicate')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('config:update')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Duplicate an event with fresh IDs and a Copy title suffix' })
+  async duplicateEvent(@Param('id') id: string): Promise<FestivalPricingConfig> {
+    return this.configService.duplicateEvent(id);
+  }
+
+  @Patch('events/:id/days/:dayId/check-in')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('config:update')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Open or close an event day for gate check-in' })
+  async toggleDayCheckIn(
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Body() dto: ToggleOpenDto,
+  ): Promise<FestivalPricingConfig> {
+    return this.configService.setDayCheckInOpen(id, dayId, dto.isOpen);
+  }
+
+  @Patch('events/:id/products/:productId/distribution')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('config:update')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Open or close an event product for gate distribution' })
+  async toggleProductDistribution(
+    @Param('id') id: string,
+    @Param('productId') productId: string,
+    @Body() dto: ToggleOpenDto,
+  ): Promise<FestivalPricingConfig> {
+    return this.configService.setProductDistributionOpen(id, productId, dto.isOpen);
   }
 }

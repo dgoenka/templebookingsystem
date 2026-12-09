@@ -30,15 +30,18 @@ import {
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HowToRegIcon from '@mui/icons-material/HowToReg';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
 import PaymentsIcon from '@mui/icons-material/Payments';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import SearchIcon from '@mui/icons-material/Search';
-import type {
-  BookingRecord,
-  FestivalDay,
-  FestivalPricingConfig,
-  PaymentMethod,
-  VolunteerDashboardStats,
+import {
+  getEventProducts,
+  getLatestOpenedDay,
+  type BookingRecord,
+  type FestivalDay,
+  type FestivalPricingConfig,
+  type PaymentMethod,
+  type VolunteerDashboardStats,
 } from '@garba/shared';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -59,6 +62,7 @@ export interface VolunteerDoorBoardProps {
   bookings: BookingRecord[];
   stats?: VolunteerDashboardStats | null;
   config: FestivalPricingConfig;
+  events?: FestivalPricingConfig[];
   search: string;
   statusFilter: string;
   checkedInFilter: string;
@@ -68,6 +72,11 @@ export interface VolunteerDoorBoardProps {
   onCheckedInFilterChange: (val: string) => void;
   onDayFilterChange: (val: string) => void;
   onToggleCheckIn: (bookingId: string, nextCheckedIn: boolean, dayId?: string) => void;
+  onToggleDistribute?: (
+    bookingId: string,
+    productId: string,
+    distributed: boolean,
+  ) => void | Promise<void>;
   onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<void>;
   onFind?: () => void;
 }
@@ -98,6 +107,7 @@ const LINE_ITEM_LABELS: Record<string, string> = {
 export function VolunteerDoorBoard({
   bookings,
   config,
+  events,
   search,
   statusFilter,
   checkedInFilter,
@@ -107,6 +117,7 @@ export function VolunteerDoorBoard({
   onCheckedInFilterChange,
   onDayFilterChange,
   onToggleCheckIn,
+  onToggleDistribute,
   onMarkPaid,
   onFind,
 }: VolunteerDoorBoardProps) {
@@ -130,17 +141,6 @@ export function VolunteerDoorBoard({
       setPaying(false);
     }
   };
-
-  const todayLocal = new Date();
-  const todayYmd = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, '0')}-${String(todayLocal.getDate()).padStart(2, '0')}`;
-  const activeDays = config.festivalDays.filter((d) => d.isActive);
-  const targetDay: FestivalDay | undefined =
-    dayFilter !== 'ALL'
-      ? config.festivalDays.find((d) => d.id === dayFilter)
-      : activeDays.find((d) => d.date === todayYmd) ??
-        activeDays.find((d) => d.date >= todayYmd) ??
-        activeDays[0];
-  const shortDay = targetDay ? formatShortDay(targetDay) : '';
 
   return (
     <Stack spacing={3} sx={{ width: '100%', minWidth: 0 }}>
@@ -409,7 +409,7 @@ export function VolunteerDoorBoard({
                             key={`${item.key}-${idx}`}
                             size="small"
                             variant="outlined"
-                            label={`${item.quantity}× ${LINE_ITEM_LABELS[item.key] ?? item.key}${
+                            label={`${item.quantity}× ${item.productName ?? LINE_ITEM_LABELS[item.key] ?? item.key}${
                               item.dayLabel ? ` (${item.dayLabel.split(' - ')[0]})` : ''
                             }`}
                           />
@@ -472,6 +472,11 @@ export function VolunteerDoorBoard({
                           </Button>
                         )}
                         {(() => {
+                          const bookingConfig =
+                            (booking.eventId && events?.find((e) => e.id === booking.eventId)) ||
+                            config;
+                          const targetDay = getLatestOpenedDay(bookingConfig.festivalDays);
+                          const shortDay = targetDay ? formatShortDay(targetDay) : '';
                           const hasAllDays =
                             (booking.selection.allDaysAdults ?? 0) +
                               (booking.selection.allDaysChildren ?? 0) +
@@ -495,32 +500,77 @@ export function VolunteerDoorBoard({
                           const canToggleCheckIn =
                             canCheckIn && booking.status === 'PAID' && hasTicketForTargetDay;
 
+                          const eventProducts = getEventProducts(bookingConfig);
+                          const orderedProducts = eventProducts
+                            .map((prod, idx) => {
+                              const explicitQty = booking.selection.productSelections?.find(
+                                (p) => p.productId === prod.id,
+                              )?.quantity;
+                              const qty =
+                                explicitQty !== undefined
+                                  ? explicitQty
+                                  : idx === 0
+                                    ? booking.selection.dandiyaPairs ?? 0
+                                    : 0;
+                              return { prod, qty };
+                            })
+                            .filter((entry) => entry.qty > 0 && entry.prod.isOpenForDistribution);
+
                           return (
-                            <Button
-                              size="small"
-                              disabled={!canToggleCheckIn}
-                              variant={isCheckedInForTargetDay ? 'outlined' : 'contained'}
-                              color={isCheckedInForTargetDay ? 'success' : 'primary'}
-                              startIcon={
-                                isCheckedInForTargetDay ? <CheckCircleIcon /> : <HowToRegIcon />
-                              }
-                              onClick={() =>
-                                onToggleCheckIn(
-                                  booking.id,
-                                  !isCheckedInForTargetDay,
-                                  targetDay?.id,
-                                )
-                              }
-                              sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
-                            >
-                              {!targetDay || !hasTicketForTargetDay
-                                ? shortDay
-                                  ? `No ticket (${shortDay})`
-                                  : 'No ticket for day'
-                                : isCheckedInForTargetDay
-                                  ? `Checked In · ${shortDay} (Undo)`
-                                  : `Check in for ${shortDay}`}
-                            </Button>
+                            <>
+                              <Button
+                                size="small"
+                                disabled={!canToggleCheckIn}
+                                variant={isCheckedInForTargetDay ? 'outlined' : 'contained'}
+                                color={isCheckedInForTargetDay ? 'success' : 'primary'}
+                                startIcon={
+                                  isCheckedInForTargetDay ? <CheckCircleIcon /> : <HowToRegIcon />
+                                }
+                                onClick={() =>
+                                  onToggleCheckIn(
+                                    booking.id,
+                                    !isCheckedInForTargetDay,
+                                    targetDay?.id,
+                                  )
+                                }
+                                sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
+                              >
+                                {!targetDay
+                                  ? 'Check-in closed'
+                                  : !hasTicketForTargetDay
+                                    ? `No ticket (${shortDay})`
+                                    : isCheckedInForTargetDay
+                                      ? `Checked In · ${shortDay} (Undo)`
+                                      : `Check in for ${shortDay}`}
+                              </Button>
+
+                              {orderedProducts.map(({ prod, qty }) => {
+                                const isDistributed = Boolean(
+                                  booking.distributedProductIds?.includes(prod.id),
+                                );
+                                const canDistribute = canCheckIn && booking.status === 'PAID';
+                                return (
+                                  <Button
+                                    key={prod.id}
+                                    size="small"
+                                    disabled={!canDistribute}
+                                    variant={isDistributed ? 'outlined' : 'contained'}
+                                    color={isDistributed ? 'success' : 'secondary'}
+                                    startIcon={
+                                      isDistributed ? <CheckCircleIcon /> : <Inventory2Icon />
+                                    }
+                                    onClick={() =>
+                                      onToggleDistribute?.(booking.id, prod.id, !isDistributed)
+                                    }
+                                    sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
+                                  >
+                                    {isDistributed
+                                      ? `Distributed · ${prod.name} (Undo)`
+                                      : `Give ${prod.name} (${qty}×)`}
+                                  </Button>
+                                );
+                              })}
+                            </>
                           );
                         })()}
                       </Stack>
