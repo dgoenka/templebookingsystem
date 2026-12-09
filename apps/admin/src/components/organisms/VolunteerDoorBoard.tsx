@@ -31,6 +31,7 @@ import {
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HowToRegIcon from '@mui/icons-material/HowToReg';
 import PaymentsIcon from '@mui/icons-material/Payments';
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import SearchIcon from '@mui/icons-material/Search';
 import type {
   BookingRecord,
@@ -43,6 +44,7 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PriceTag } from '../atoms/PriceTag';
 import { StatusChip } from '../atoms/StatusChip';
+import { QrScannerDialog } from '../molecules/QrScannerDialog';
 
 type GatePaymentMode = 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED';
 
@@ -114,6 +116,7 @@ export function VolunteerDoorBoard({
   const [payTarget, setPayTarget] = useState<BookingRecord | null>(null);
   const [selectedPaymentMode, setSelectedPaymentMode] = useState<GatePaymentMode>('CASH');
   const [paying, setPaying] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const handleConfirmPay = async () => {
     if (!payTarget || !onMarkPaid) return;
@@ -141,24 +144,40 @@ export function VolunteerDoorBoard({
     <Stack spacing={3} sx={{ width: '100%', minWidth: 0 }}>
       <Card>
         <CardContent sx={{ p: 2 }}>
-          <Grid container spacing={2}>
+          {isRegularVolunteer && (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              Enter a confirmation code, name, email, or phone number below — or scan the guest&apos;s QR code — to find a booking for check-in.
+            </Typography>
+          )}
+          <Grid container spacing={2} alignItems="center">
             <Grid size={{ xs: 12, md: isRegularVolunteer ? 12 : 5 }}>
-              <TextField
-                fullWidth
-                size="small"
-                placeholder="Search by code, name, email, or phone..."
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
+              <Stack direction="row" spacing={1}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="Search by code, name, email, or phone..."
+                  value={search}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  slotProps={{
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon />
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<QrCodeScannerIcon />}
+                  onClick={() => setScannerOpen(true)}
+                  sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                >
+                  Scan QR
+                </Button>
+              </Stack>
             </Grid>
             {!isRegularVolunteer && (
               <>
@@ -213,8 +232,9 @@ export function VolunteerDoorBoard({
         </CardContent>
       </Card>
 
-      <Card sx={{ width: '100%' }}>
-        <TableContainer sx={{ width: '100%', overflowX: { xs: 'visible', md: 'auto' } }}>
+      {(!isRegularVolunteer || search.trim().length > 0) && (
+        <Card sx={{ width: '100%' }}>
+          <TableContainer sx={{ width: '100%', overflowX: { xs: 'visible', md: 'auto' } }}>
           <Table
             size="small"
             aria-label="Volunteer Door Check-In Table"
@@ -238,9 +258,7 @@ export function VolunteerDoorBoard({
                     sx={{ display: { xs: 'block', md: 'table-cell' }, py: 4, borderBottom: { xs: 'none', md: undefined } }}
                   >
                     <Typography color="text.secondary">
-                      {isRegularVolunteer && !search.trim()
-                        ? 'Enter a confirmation code, name, email, or phone number above to find a guest for check-in.'
-                        : 'No bookings match your filters.'}
+                      No bookings match your filters.
                     </Typography>
                   </TableCell>
                 </TableRow>
@@ -475,7 +493,17 @@ export function VolunteerDoorBoard({
             </TableBody>
           </Table>
         </TableContainer>
-      </Card>
+        </Card>
+      )}
+
+      <QrScannerDialog
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScan={(code) => {
+          onSearchChange(code);
+          setScannerOpen(false);
+        }}
+      />
 
       <Dialog
         open={Boolean(payTarget)}

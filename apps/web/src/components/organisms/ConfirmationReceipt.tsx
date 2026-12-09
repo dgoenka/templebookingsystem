@@ -12,6 +12,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import PrintIcon from '@mui/icons-material/Print';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
+import { QRCodeSVG } from 'qrcode.react';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../services/api';
 import { StatusChip } from '../atoms/StatusChip';
@@ -63,6 +64,30 @@ export function ConfirmationReceipt({
             </Typography>
             <Typography variant="h3" color="primary.main" sx={{ letterSpacing: 2 }}>
               {booking.confirmationCode}
+            </Typography>
+          </Box>
+
+          <Box
+            sx={{
+              p: 1.5,
+              bgcolor: '#FFFFFF',
+              borderRadius: 2.5,
+              border: '1px solid',
+              borderColor: 'divider',
+              display: 'inline-flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 0.75,
+            }}
+          >
+            <QRCodeSVG
+              value={booking.confirmationCode}
+              size={156}
+              level="M"
+              includeMargin={false}
+            />
+            <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              Gate Check-In QR
             </Typography>
           </Box>
 
