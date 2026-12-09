@@ -69,6 +69,7 @@ export interface VolunteerDoorBoardProps {
   onDayFilterChange: (val: string) => void;
   onToggleCheckIn: (bookingId: string, nextCheckedIn: boolean, dayId?: string) => void;
   onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<void>;
+  onFind?: () => void;
 }
 
 function formatShortDay(day: FestivalDay): string {
@@ -107,6 +108,7 @@ export function VolunteerDoorBoard({
   onDayFilterChange,
   onToggleCheckIn,
   onMarkPaid,
+  onFind,
 }: VolunteerDoorBoardProps) {
   const { user, can } = useAuth();
   const canCheckIn = can('bookings:checkin');
@@ -151,7 +153,15 @@ export function VolunteerDoorBoard({
           )}
           <Grid container spacing={2} alignItems="center">
             <Grid size={{ xs: 12, md: isRegularVolunteer ? 12 : 5 }}>
-              <Stack direction="row" spacing={1}>
+              <Stack
+                direction="row"
+                spacing={1}
+                component="form"
+                onSubmit={(e: React.FormEvent) => {
+                  e.preventDefault();
+                  onFind?.();
+                }}
+              >
                 <TextField
                   fullWidth
                   size="small"
@@ -169,13 +179,41 @@ export function VolunteerDoorBoard({
                   }}
                 />
                 <Button
+                  type="submit"
+                  variant="contained"
+                  size="small"
+                  aria-label="Find"
+                  sx={{
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    minWidth: { xs: 40, sm: 'auto' },
+                    px: { xs: 1, sm: 2 },
+                    gap: { xs: 0, sm: 0.75 },
+                  }}
+                >
+                  <SearchIcon fontSize="small" />
+                  <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                    Find
+                  </Box>
+                </Button>
+                <Button
+                  type="button"
                   variant="outlined"
                   size="small"
-                  startIcon={<QrCodeScannerIcon />}
+                  aria-label="Scan QR"
                   onClick={() => setScannerOpen(true)}
-                  sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                  sx={{
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    minWidth: { xs: 40, sm: 'auto' },
+                    px: { xs: 1, sm: 2 },
+                    gap: { xs: 0, sm: 0.75 },
+                  }}
                 >
-                  Scan QR
+                  <QrCodeScannerIcon fontSize="small" />
+                  <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                    Scan QR
+                  </Box>
                 </Button>
               </Stack>
             </Grid>

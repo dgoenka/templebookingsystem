@@ -109,6 +109,7 @@ export function VolunteerDoorPage() {
         onDayFilterChange={setDayFilter}
         onToggleCheckIn={handleToggleCheckIn}
         onMarkPaid={handleMarkPaid}
+        onFind={() => void fetchData()}
       />
     </Stack>
   );
