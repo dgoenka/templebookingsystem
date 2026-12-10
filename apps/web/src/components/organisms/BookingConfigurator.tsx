@@ -508,60 +508,6 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     </Card>
   );
 
-  const summaryCard = (
-    <Card sx={{ borderColor: 'primary.main', borderWidth: 2 }}>
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            mb: 2,
-          }}
-        >
-          <Typography variant="h6">{t('booking.summaryTitle')}</Typography>
-          <Button
-            size="small"
-            color="inherit"
-            startIcon={<RestartAltIcon />}
-            onClick={handleReset}
-          >
-            {t('booking.startOver')}
-          </Button>
-        </Box>
-
-        <PriceBreakdownList pricing={pricing} config={config} />
-
-        {errorMessages.length > 0 && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            <Stack spacing={0.5}>
-              {errorMessages.map((msg, idx) => (
-                <Typography key={idx} variant="body2">
-                  {msg}
-                </Typography>
-              ))}
-            </Stack>
-          </Alert>
-        )}
-
-        <Button
-          type="submit"
-          variant="contained"
-          size="large"
-          fullWidth
-          disabled={submitting}
-          sx={{ mt: 2.5, py: 1.5, fontSize: '1rem' }}
-        >
-          {submitting
-            ? t('booking.processing')
-            : t('booking.proceedToPay', {
-                total: formatCurrency(pricing.totalAmount, pricing.currency),
-              })}
-        </Button>
-      </CardContent>
-    </Card>
-  );
-
   const selectedDays = activeDays.filter((d) => selectedDayIds.includes(d.id));
 
   const step1PassTypeContent = (
@@ -741,7 +687,38 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const step3PaymentContent = (
     <Stack spacing={2.5}>
       {payerCard}
-      {isMobile && summaryCard}
+      <Card variant="outlined">
+        <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+          <PriceBreakdownList pricing={pricing} config={config} />
+
+          {errorMessages.length > 0 && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              <Stack spacing={0.5}>
+                {errorMessages.map((msg, idx) => (
+                  <Typography key={idx} variant="body2">
+                    {msg}
+                  </Typography>
+                ))}
+              </Stack>
+            </Alert>
+          )}
+
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            fullWidth
+            disabled={submitting}
+            sx={{ mt: 2.5, py: 1.5, fontSize: '1rem' }}
+          >
+            {submitting
+              ? t('booking.processing')
+              : t('booking.proceedToPay', {
+                  total: formatCurrency(pricing.totalAmount, pricing.currency),
+                })}
+          </Button>
+        </CardContent>
+      </Card>
     </Stack>
   );
 
@@ -862,98 +839,97 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   return (
     <Box component="form" onSubmit={handleSubmit} noValidate>
-      <Grid container spacing={3} alignItems="flex-start">
-        <Grid size={{ xs: 12, lg: 8 }}>
-          <Stack spacing={2}>
-            {resumeAlert}
-            <Accordion expanded={activeStep === 0} onChange={() => goToStep(0)}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
-                  <Typography variant="h6" fontWeight={700}>
-                    {t('booking.step1Title')}
-                  </Typography>
-                  <Chip size="small" color={activeStep > 0 ? 'success' : 'default'} label={step1Summary} />
-                </Box>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Stack spacing={2}>
-                  {step1PassTypeContent}
-                  <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Button
-                      variant="contained"
-                      endIcon={<ArrowForwardIcon />}
-                      onClick={() => goToStep(1)}
-                    >
-                      {t('booking.continueToTickets')}
-                    </Button>
-                  </Box>
-                </Stack>
-              </AccordionDetails>
-            </Accordion>
+      <Stack spacing={2}>
+        {resumeAlert}
+        <Accordion expanded={activeStep === 0} onChange={() => goToStep(0)}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
+              <Typography variant="h6" fontWeight={700}>
+                {t('booking.step1Title')}
+              </Typography>
+              <Chip size="small" color={activeStep > 0 ? 'success' : 'default'} label={step1Summary} />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails>
+            <Stack spacing={2}>
+              {step1PassTypeContent}
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button
+                  variant="contained"
+                  endIcon={<ArrowForwardIcon />}
+                  onClick={() => goToStep(1)}
+                >
+                  {t('booking.continueToTickets')}
+                </Button>
+              </Box>
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
 
-            <Accordion expanded={activeStep === 1} onChange={() => goToStep(1)}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
-                  <Typography variant="h6" fontWeight={700}>
-                    {t('booking.step2Title')}
-                  </Typography>
-                  <Chip size="small" color={totalSelectedPasses > 0 ? 'primary' : 'default'} label={step2Summary} />
-                </Box>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Stack spacing={2}>
-                  {step2TicketsContent}
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(0)}>
-                      {t('booking.back')}
-                    </Button>
-                    <Button
-                      variant="contained"
-                      endIcon={<ArrowForwardIcon />}
-                      onClick={() => goToStep(2)}
-                    >
-                      {t('booking.continueToPayment')}
-                    </Button>
-                  </Box>
-                </Stack>
-              </AccordionDetails>
-            </Accordion>
+        <Accordion expanded={activeStep === 1} onChange={() => goToStep(1)}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
+              <Typography variant="h6" fontWeight={700}>
+                {t('booking.step2Title')}
+              </Typography>
+              <Chip size="small" color={totalSelectedPasses > 0 ? 'primary' : 'default'} label={step2Summary} />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails>
+            <Stack spacing={2}>
+              {step2TicketsContent}
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(0)}>
+                  {t('booking.back')}
+                </Button>
+                <Button
+                  variant="contained"
+                  endIcon={<ArrowForwardIcon />}
+                  onClick={() => goToStep(2)}
+                >
+                  {t('booking.continueToPayment')}
+                </Button>
+              </Box>
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
 
-            <Accordion expanded={activeStep === 2} onChange={() => goToStep(2)}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
-                  <Typography variant="h6" fontWeight={700}>
-                    {t('booking.step3Title')}
-                  </Typography>
-                  <Chip
-                    size="small"
-                    color="primary"
-                    variant="outlined"
-                    label={formatCurrency(pricing.totalAmount, pricing.currency)}
-                  />
-                </Box>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Stack spacing={2}>
-                  {step3PaymentContent}
-                  <Box sx={{ display: 'flex', justifyContent: 'flex-start' }}>
-                    <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(1)}>
-                      {t('booking.backToTickets')}
-                    </Button>
-                  </Box>
-                </Stack>
-              </AccordionDetails>
-            </Accordion>
+        <Accordion expanded={activeStep === 2} onChange={() => goToStep(2)}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
+              <Typography variant="h6" fontWeight={700}>
+                {t('booking.step3Title')}
+              </Typography>
+              <Chip
+                size="small"
+                color="primary"
+                variant="outlined"
+                label={formatCurrency(pricing.totalAmount, pricing.currency)}
+              />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails>
+            <Stack spacing={2}>
+              {step3PaymentContent}
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => goToStep(1)}>
+                  {t('booking.backToTickets')}
+                </Button>
+                <Button
+                  size="small"
+                  color="inherit"
+                  startIcon={<RestartAltIcon />}
+                  onClick={handleReset}
+                >
+                  {t('booking.startOver')}
+                </Button>
+              </Box>
+            </Stack>
+          </AccordionDetails>
+        </Accordion>
 
-            {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
-          </Stack>
-        </Grid>
-
-        {/* Sticky Live Summary Sidebar */}
-        <Grid size={{ xs: 12, lg: 4 }} sx={{ position: { lg: 'sticky' }, top: { lg: 88 } }}>
-          {summaryCard}
-        </Grid>
-      </Grid>
+        {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
+      </Stack>
     </Box>
   );
 }
