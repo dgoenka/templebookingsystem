@@ -106,9 +106,9 @@ export class VolunteerBookingsQueryDto {
   @IsIn(['ALL', 'PAID', 'PENDING_COUNTER', 'CANCELLED'])
   status?: string;
 
-  @ApiPropertyOptional({ name: 'checkedIn', required: false, enum: ['true', 'false'] })
+  @ApiPropertyOptional({ name: 'checkedIn', required: false, enum: ['ALL', 'true', 'false'] })
   @IsOptional()
-  @IsIn(['true', 'false'])
+  @IsIn(['ALL', 'true', 'false'])
   checkedIn?: string;
 
   @ApiPropertyOptional({ name: 'dayId', required: false, description: 'Filter by festival day ID or ALL' })
