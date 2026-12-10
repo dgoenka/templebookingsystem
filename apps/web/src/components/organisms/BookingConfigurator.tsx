@@ -773,33 +773,38 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const step3PaymentContent = (
     <Stack spacing={2.5}>
       {payerCard}
+      <Card variant="outlined">
+        <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+          <PriceBreakdownList pricing={pricing} config={config} />
 
-      {errorMessages.length > 0 && (
-        <Alert severity="error">
-          <Stack spacing={0.5}>
-            {errorMessages.map((msg, idx) => (
-              <Typography key={idx} variant="body2">
-                {msg}
-              </Typography>
-            ))}
-          </Stack>
-        </Alert>
-      )}
+          {errorMessages.length > 0 && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              <Stack spacing={0.5}>
+                {errorMessages.map((msg, idx) => (
+                  <Typography key={idx} variant="body2">
+                    {msg}
+                  </Typography>
+                ))}
+              </Stack>
+            </Alert>
+          )}
 
-      <Button
-        type="submit"
-        variant="contained"
-        size="large"
-        fullWidth
-        disabled={submitting}
-        sx={{ py: 1.5, fontSize: '1rem' }}
-      >
-        {submitting
-          ? t('booking.processing')
-          : t('booking.proceedToPay', {
-              total: formatCurrency(pricing.totalAmount, pricing.currency),
-            })}
-      </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            fullWidth
+            disabled={submitting}
+            sx={{ mt: 2.5, py: 1.5, fontSize: '1rem' }}
+          >
+            {submitting
+              ? t('booking.processing')
+              : t('booking.proceedToPay', {
+                  total: formatCurrency(pricing.totalAmount, pricing.currency),
+                })}
+          </Button>
+        </CardContent>
+      </Card>
     </Stack>
   );
 
@@ -944,6 +949,9 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
           {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
 
+          {/* Sticky total/nav bar: steps 1–2 only. On step 3 the itemized
+              breakdown + Pay button already end the flow, so no bar. */}
+          {activeStep < 2 && (
           <Card variant="outlined" sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>
             <CardContent
               sx={{
@@ -987,6 +995,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
               </Stack>
             </CardContent>
           </Card>
+          )}
         </Stack>
       </Box>
     );
