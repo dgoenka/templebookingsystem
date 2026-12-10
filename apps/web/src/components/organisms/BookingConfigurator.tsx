@@ -86,7 +86,6 @@ const EMPTY_SELECTION: BookingSelectionInput = {
   allDaysChildren: 0,
   allDaysInfants: 0,
   daySelections: [],
-  dandiyaPairs: 0,
 };
 
 /**
@@ -263,6 +262,11 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     selection.allDaysInfants +
     selection.daySelections.reduce((sum, d) => sum + d.adults + d.children + d.infants, 0);
 
+  const totalProductsQty = (selection.productSelections ?? []).reduce(
+    (sum, p) => sum + p.quantity,
+    0,
+  );
+
   const goToStep = (nextStep: number) => {
     setStepWarning(null);
     if (nextStep > 0 && passMode === 'SPECIFIC_DAYS' && selectedDayIds.length === 0) {
@@ -432,27 +436,21 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const eventProducts = useMemo(() => getEventProducts(config), [config]);
 
-  const getProductQuantity = (productId: string, index: number) => {
-    const found = selection.productSelections?.find((p) => p.productId === productId);
-    if (found) return found.quantity;
-    return index === 0 ? selection.dandiyaPairs : 0;
+  const getProductQuantity = (productId: string) => {
+    return selection.productSelections?.find((p) => p.productId === productId)?.quantity ?? 0;
   };
 
-  const setProductQuantity = (productId: string, index: number, quantity: number) => {
+  const setProductQuantity = (productId: string, quantity: number) => {
     setSelection((prev) => {
       const base =
         prev.productSelections && prev.productSelections.length > 0
           ? prev.productSelections
-          : eventProducts.map((p, idx) => ({
-              productId: p.id,
-              quantity: idx === 0 ? prev.dandiyaPairs : 0,
-            }));
+          : eventProducts.map((p) => ({ productId: p.id, quantity: 0 }));
       const nextSelections = base.some((p) => p.productId === productId)
         ? base.map((p) => (p.productId === productId ? { ...p, quantity } : p))
         : [...base, { productId, quantity }];
       return {
         ...prev,
-        dandiyaPairs: index === 0 ? quantity : prev.dandiyaPairs,
         productSelections: nextSelections,
       };
     });
@@ -479,8 +477,8 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                 caption={t('booking.perPair', {
                   price: formatCurrency(prod.price, config.currency),
                 })}
-                value={getProductQuantity(prod.id, idx)}
-                onChange={(qty) => setProductQuantity(prod.id, idx, qty)}
+                value={getProductQuantity(prod.id)}
+                onChange={(qty) => setProductQuantity(prod.id, qty)}
               />
             ))}
           </Stack>
@@ -808,7 +806,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const step2Summary =
     totalSelectedPasses > 0
-      ? `${t('booking.ticketsSelected', { count: totalSelectedPasses })}${selection.dandiyaPairs > 0 ? ` ${t('booking.dandiyaAddonShort', { count: selection.dandiyaPairs })}` : ''}`
+      ? `${t('booking.ticketsSelected', { count: totalSelectedPasses })}${totalProductsQty > 0 ? ` ${t('booking.addonShort', { count: totalProductsQty })}` : ''}`
       : t('booking.selectCounts');
 
   const resumeAlert = resumedNotice ? (

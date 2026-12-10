@@ -41,6 +41,7 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import SearchIcon from '@mui/icons-material/Search';
 import {
   getEventProducts,
+  getOrderedProductQuantity,
   getLatestOpenedDay,
   type BookingRecord,
   type EventProduct,
@@ -48,7 +49,6 @@ import {
   type FestivalPricingConfig,
   type PaymentMethod,
   type SortDirection,
-  type VolunteerDashboardStats,
   type VolunteerSortField,
 } from '@garba/shared';
 import { lazy, Suspense, useState } from 'react';
@@ -76,7 +76,6 @@ export interface VolunteerDoorBoardProps {
   rowsPerPage?: number;
   sortBy?: VolunteerSortField;
   sortOrder?: SortDirection;
-  stats?: VolunteerDashboardStats | null;
   config: FestivalPricingConfig;
   events?: FestivalPricingConfig[];
   search: string;
@@ -121,7 +120,7 @@ const LINE_ITEM_LABELS: Record<string, string> = {
   day_pass_adult: 'Day Pass (Adult)',
   day_pass_child: 'Day Pass (Child)',
   day_pass_infant: 'Day Entry (Under 5 Free)',
-  dandiya_sticks: 'Add-on',
+  product: 'Add-on',
 };
 
 /**
@@ -639,18 +638,10 @@ export function VolunteerDoorBoard({
 
                           const eventProducts = getEventProducts(bookingConfig);
                           const orderedProducts = eventProducts
-                            .map((prod, idx) => {
-                              const explicitQty = booking.selection.productSelections?.find(
-                                (p) => p.productId === prod.id,
-                              )?.quantity;
-                              const qty =
-                                explicitQty !== undefined
-                                  ? explicitQty
-                                  : idx === 0
-                                    ? booking.selection.dandiyaPairs ?? 0
-                                    : 0;
-                              return { prod, qty };
-                            })
+                            .map((prod) => ({
+                              prod,
+                              qty: getOrderedProductQuantity(booking.selection, prod.id),
+                            }))
                             .filter((entry) => entry.qty > 0 && entry.prod.isOpenForDistribution);
 
                           return (

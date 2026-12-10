@@ -34,7 +34,6 @@ import type {
   DashboardOverview,
   PaginatedVolunteerBookings,
   SortDirection,
-  VolunteerDashboardStats,
   VolunteerSortField,
 } from '@garba/shared';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
@@ -72,7 +71,7 @@ export class MarkPaidDto {
 }
 
 export class DistributeProductDto {
-  @ApiProperty({ example: 'product-dandiya' })
+  @ApiProperty({ example: 'product-primary' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(64)
@@ -185,17 +184,6 @@ export class VolunteersController {
     @Query() query: VolunteerBookingsQueryDto,
   ): Promise<PaginatedVolunteerBookings> {
     return this.volunteersService.listBookings(query);
-  }
-
-  /**
-   * Returns summary statistics for the volunteer door dashboard.
-   */
-  @Get('stats')
-  @RequirePermissions('bookings:read')
-  @ApiOperation({ summary: 'Get volunteer dashboard summary metrics (requires bookings:read)' })
-  @ApiResponse({ status: 200, description: 'Aggregate door and revenue stats.' })
-  async getStats(): Promise<VolunteerDashboardStats> {
-    return this.volunteersService.getDashboardStats();
   }
 
   /**

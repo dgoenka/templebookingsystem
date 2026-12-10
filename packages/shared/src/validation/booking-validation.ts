@@ -63,7 +63,7 @@ export function mergeDaySelections(
 
 /**
  * Checks whether a booking selection contains at least one ticket pass.
- * Products/Dandiya sticks are add-ons only: a booking needs a ticket
+ * Products are add-ons only: a booking needs a ticket
  * (All-Days or any per-day pass), matching what the booking wizard allows.
  */
 export function hasAnyBookingItem(selection: BookingSelectionInput): boolean {
@@ -81,22 +81,14 @@ export function hasAnyBookingItem(selection: BookingSelectionInput): boolean {
 /**
  * Ordered quantity for a product in a selection, summing any duplicate
  * entries (first-entry-only reads are a known footgun at distribution time).
- * Falls back to the legacy `dandiyaPairs` for the primary product when no
- * explicit product selections are present.
  */
 export function getOrderedProductQuantity(
   selection: BookingSelectionInput,
   productId: string,
-  config: Pick<FestivalPricingConfig, 'products' | 'addonLabel' | 'dandiyaStickPrice'>,
 ): number {
-  const products = getEventProducts(config);
-  const sumSelections = (selection.productSelections ?? [])
+  return (selection.productSelections ?? [])
     .filter((p) => p && p.productId === productId)
     .reduce((sum, p) => sum + countOrZero(p.quantity), 0);
-  if (selection.productSelections && selection.productSelections.length > 0) {
-    return sumSelections;
-  }
-  return products[0]?.id === productId ? countOrZero(selection.dandiyaPairs) : sumSelections;
 }
 
 /**
@@ -148,7 +140,6 @@ export function validateBookingSelection(
     ['selection.allDaysAdults', selection.allDaysAdults],
     ['selection.allDaysChildren', selection.allDaysChildren],
     ['selection.allDaysInfants', selection.allDaysInfants],
-    ['selection.dandiyaPairs', selection.dandiyaPairs],
   ];
   for (const [field, value] of rawFields) {
     if (!isValidCount(value)) issues.push(quantityIssue(field));
@@ -229,8 +220,7 @@ export function validateBookingSelection(
     }
   }
 
-  // Product selections: known IDs only, no duplicates, and the legacy
-  // dandiyaPairs must agree with the primary product's merged quantity.
+  // Product selections: known IDs only, no duplicates.
   const productSelections = selection.productSelections ?? [];
   if (productSelections.length > 0) {
     const products = getEventProducts(config);
@@ -255,16 +245,6 @@ export function validateBookingSelection(
       seen.add(product.productId);
     }
 
-    const primaryProduct = products[0];
-    if (primaryProduct) {
-      const primaryQty = getOrderedProductQuantity(selection, primaryProduct.id, config);
-      if (primaryQty !== countOrZero(selection.dandiyaPairs)) {
-        issues.push({
-          field: 'selection.productSelections',
-          messageKey: 'validation.productSelectionMismatch',
-        });
-      }
-    }
   }
 
   return issues;
@@ -384,7 +364,6 @@ export function normalizeBookingSelection(
     allDaysChildren: countOrZero(selection.allDaysChildren),
     allDaysInfants: countOrZero(selection.allDaysInfants),
     daySelections,
-    dandiyaPairs: countOrZero(selection.dandiyaPairs),
     ...(productSelections.length > 0 ? { productSelections } : {}),
   };
 }

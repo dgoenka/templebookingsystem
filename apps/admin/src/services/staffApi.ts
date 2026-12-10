@@ -7,7 +7,6 @@ import type {
   LoginResponse,
   PaginatedVolunteerBookings,
   StaffUserProfile,
-  VolunteerDashboardStats,
 } from '@garba/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
@@ -323,9 +322,6 @@ export const staffApi = {
     });
   },
 
-  getVolunteerStats(): Promise<VolunteerDashboardStats> {
-    return request<VolunteerDashboardStats>('/volunteers/stats');
-  },
 
   getDashboardOverview(): Promise<DashboardOverview> {
     return request<DashboardOverview>('/volunteers/stats/overview');

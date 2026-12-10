@@ -23,8 +23,25 @@ export interface DaySelectionCardProps {
  * Molecule representing a single festival night card with expandable attendee counters
  * and a live indicator when a Family Pass is automatically triggered for that night.
  */
+/**
+ * Formats a `YYYY-MM-DD` festival date for display, e.g. "Wed, Oct 15".
+ * Parsed as a local calendar date so the weekday never shifts by timezone.
+ */
+function formatFestivalDate(date: string, locale: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return date;
+  const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(parsed);
+}
+
 export function DaySelectionCard({ day, selection, config, onChange }: DaySelectionCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const totalGuests = selection.adults + selection.children + selection.infants;
   const [expanded, setExpanded] = useState(totalGuests > 0);
 
@@ -71,14 +88,22 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             gap: 1,
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-            <EventAvailableIcon color={totalGuests > 0 ? 'primary' : 'action'} />
-            <Box>
-              <Typography variant="subtitle1" fontWeight={700}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+            <EventAvailableIcon color={totalGuests > 0 ? 'primary' : 'action'} sx={{ flexShrink: 0 }} />
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'baseline',
+                gap: 1,
+                flexWrap: 'wrap',
+                minWidth: 0,
+              }}
+            >
+              <Typography variant="subtitle1" fontWeight={700} lineHeight={1.3}>
                 {day.label}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {day.date}
+              <Typography variant="body2" color="text.secondary" lineHeight={1.3}>
+                {formatFestivalDate(day.date, i18n.language)}
               </Typography>
             </Box>
           </Box>

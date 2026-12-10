@@ -25,12 +25,12 @@ export interface FestivalDay {
 }
 
 /**
- * Configurable product/add-on associated with an event (e.g., Dandiya Sticks).
+ * Configurable product/add-on associated with an event .
  */
 export interface EventProduct {
   /** Unique product identifier within the event. */
   id: string;
-  /** Display name of the product (e.g., "Dandiya Sticks"). */
+  /** Display name of the product, configured per event. */
   name: string;
   /** Unit price in the event's configured currency. */
   price: number;
@@ -75,9 +75,7 @@ export interface FestivalPricingConfig {
   heroImageUrl?: string;
   /** Additional gallery image URLs. */
   galleryImageUrls?: string[];
-  /** Custom label for the event's add-on product (default: "Dandiya Sticks"). */
-  addonLabel?: string;
-  /** Configurable products associated with this event (e.g., Dandiya Sticks). */
+  /** Configurable products associated with this event . */
   products?: EventProduct[];
   /** Whether this event is visible on the customer-facing homepage. */
   isPublished?: boolean;
@@ -107,8 +105,6 @@ export interface FestivalPricingConfig {
   familyPassAdults: number;
   /** Number of children included in one Family Pass (default: 2). */
   familyPassChildren: number;
-  /** Price per pair of Dandiya sticks. */
-  dandiyaStickPrice: number;
   /** Configured festival days. */
   festivalDays: FestivalDay[];
 }
@@ -139,8 +135,6 @@ export interface BookingSelectionInput {
   allDaysInfants: number;
   /** Per-day attendee selections for guests coming on specific days. */
   daySelections: DayAttendeeSelection[];
-  /** Number of Dandiya stick pairs requested (legacy primary product quantity). */
-  dandiyaPairs: number;
   /** Per-product quantities ordered for this event. */
   productSelections?: Array<{ productId: string; quantity: number }>;
 }
@@ -158,7 +152,7 @@ export interface PricingLineItem {
     | 'day_pass_adult'
     | 'day_pass_child'
     | 'day_pass_infant'
-    | 'dandiya_sticks';
+    | 'product';
   /** Optional festival day ID for day-specific line items. */
   dayId?: string;
   /** Optional human-readable day label. */
@@ -189,7 +183,7 @@ export interface PricingBreakdown {
   totalHeadcountSummary: {
     allDaysPeople: number;
     maxSingleDayPeople: number;
-    dandiyaPairs: number;
+    totalProductQty: number;
   };
   /** Grand total amount due in configured currency. */
   totalAmount: number;
@@ -275,18 +269,6 @@ export interface BookingRecord {
   checkedInAt?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-/**
- * Aggregate statistics for the volunteer door dashboard.
- */
-export interface VolunteerDashboardStats {
-  totalBookings: number;
-  paidBookings: number;
-  checkedInBookings: number;
-  totalRevenue: number;
-  totalDandiyaPairs: number;
-  totalAllDaysPasses: number;
 }
 
 /** Per-product sales/delivery aggregate within one event. */

@@ -116,15 +116,12 @@ export class FestivalConfigService {
         ? first.galleryImageUrls
         : ['/images/garba-hero.jpg', '/images/garba-dandiya.jpg'];
     first.galleryImageUrls = rawGallery.map((u) => this.toAbsoluteImageUrl(u));
-    if (!first.addonLabel) {
-      first.addonLabel = 'Dandiya Sticks';
-    }
     if (!first.products || first.products.length === 0) {
       first.products = [
         {
-          id: 'product-dandiya',
-          name: first.addonLabel || 'Dandiya Sticks',
-          price: first.dandiyaStickPrice ?? 5,
+          id: 'product-primary',
+          name: 'Product',
+          price: 0,
           isOpenForDistribution: false,
         },
       ];
@@ -179,10 +176,9 @@ export class FestivalConfigService {
         this.toAbsoluteImageUrl('/images/garba-hero.jpg'),
         this.toAbsoluteImageUrl('/images/garba-dandiya.jpg'),
       ],
-      addonLabel: 'Dandiya Sticks',
       products: [
         {
-          id: 'product-dandiya',
+          id: 'product-primary',
           name: 'Dandiya Sticks',
           price: 5,
           isOpenForDistribution: false,
@@ -202,7 +198,6 @@ export class FestivalConfigService {
       familyPassPrice: 40,
       familyPassAdults: 2,
       familyPassChildren: 2,
-      dandiyaStickPrice: 5,
       festivalDays: DEFAULT_FESTIVAL_DAYS.map((day, idx) =>
         idx === 0
           ? { ...day, isOpenForCheckIn: true, openedAt: new Date().toISOString() }
@@ -293,9 +288,6 @@ export class FestivalConfigService {
     if (cfg.heroImageUrl && cfg.heroImageUrl.length > 500) {
       fail('heroImageUrl must be at most 500 characters');
     }
-    if (cfg.addonLabel && cfg.addonLabel.length > 120) {
-      fail('addonLabel must be at most 120 characters');
-    }
 
     const isIntIn = (v: unknown, min: number, max: number): boolean =>
       typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
@@ -319,7 +311,6 @@ export class FestivalConfigService {
       ['allDaysAdultPrice', cfg.allDaysAdultPrice],
       ['allDaysChildPrice', cfg.allDaysChildPrice],
       ['familyPassPrice', cfg.familyPassPrice],
-      ['dandiyaStickPrice', cfg.dandiyaStickPrice],
     ];
     for (const [field, value] of moneyFields) {
       if (!isMoney(value)) fail(`${field} must be a price between 0 and 1000000 with at most 2 decimals`);
@@ -497,15 +488,14 @@ export class FestivalConfigService {
         dto.galleryImageUrls && dto.galleryImageUrls.length > 0
           ? dto.galleryImageUrls.map((u) => this.toAbsoluteImageUrl(u))
           : [this.toAbsoluteImageUrl('/images/garba-hero.jpg')],
-      addonLabel: dto.products?.[0]?.name?.trim() || dto.addonLabel?.trim() || 'Add-On Pair',
       products:
         dto.products && dto.products.length > 0
           ? dto.products
           : [
               {
                 id: `prod-${crypto.randomUUID().slice(0, 8)}`,
-                name: dto.addonLabel?.trim() || 'Add-On Pair',
-                price: dto.dandiyaStickPrice ?? 5,
+                name: 'Product',
+                price: 0,
                 isOpenForDistribution: false,
               },
             ],
@@ -523,7 +513,6 @@ export class FestivalConfigService {
       familyPassPrice: dto.familyPassPrice ?? 40,
       familyPassAdults: dto.familyPassAdults ?? 2,
       familyPassChildren: dto.familyPassChildren ?? 2,
-      dandiyaStickPrice: dto.dandiyaStickPrice ?? 5,
       festivalDays:
         dto.festivalDays && dto.festivalDays.length > 0
           ? dto.festivalDays
@@ -568,10 +557,6 @@ export class FestivalConfigService {
     }
     if (merged.galleryImageUrls) {
       merged.galleryImageUrls = merged.galleryImageUrls.map((u) => this.toAbsoluteImageUrl(u));
-    }
-    if (merged.products && merged.products.length > 0) {
-      merged.addonLabel = merged.products[0].name;
-      merged.dandiyaStickPrice = merged.products[0].price;
     }
     if (merged.slug) {
       merged.slug = merged.slug.trim();
@@ -658,9 +643,9 @@ export class FestivalConfigService {
         ? source.products
         : [
             {
-              id: 'product-dandiya',
-              name: source.addonLabel || 'Dandiya Sticks',
-              price: source.dandiyaStickPrice ?? 5,
+              id: 'product-primary',
+              name: 'Product',
+              price: 0,
               isOpenForDistribution: false,
             },
           ];
@@ -707,7 +692,6 @@ export class FestivalConfigService {
       description: source.description,
       heroImageUrl: source.heroImageUrl,
       galleryImageUrls: [...(source.galleryImageUrls ?? [])],
-      addonLabel: clonedProducts[0]?.name ?? source.addonLabel,
       products: clonedProducts,
       isPublished: false,
       displayOrder: source.displayOrder + 1,
@@ -723,7 +707,6 @@ export class FestivalConfigService {
       familyPassPrice: source.familyPassPrice,
       familyPassAdults: source.familyPassAdults,
       familyPassChildren: source.familyPassChildren,
-      dandiyaStickPrice: clonedProducts[0]?.price ?? source.dandiyaStickPrice,
       festivalDays: clonedDays,
     });
 
@@ -812,9 +795,9 @@ export class FestivalConfigService {
           ? existing.products
           : [
               {
-                id: 'product-dandiya',
-                name: existing.addonLabel || 'Dandiya Sticks',
-                price: existing.dandiyaStickPrice ?? 5,
+                id: 'product-primary',
+                name: 'Product',
+                price: 0,
                 isOpenForDistribution: false,
               },
             ];

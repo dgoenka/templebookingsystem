@@ -18,7 +18,7 @@ const DEFAULT_CONFIG: FestivalPricingConfig = {
   familyPassPrice: 40,
   familyPassAdults: 2,
   familyPassChildren: 2,
-  dandiyaStickPrice: 5,
+  products: [{ id: 'product-primary', name: 'Test Product', price: 5, isOpenForDistribution: false }],
   festivalDays: [
     { id: 'day-1', date: '2026-10-15', label: 'Night 1', isActive: true },
     { id: 'day-2', date: '2026-10-16', label: 'Night 2', isActive: true },
@@ -36,14 +36,14 @@ describe('calculateBookingPrice', () => {
         allDaysChildren: 0,
         allDaysInfants: 0,
         daySelections: [{ dayId: 'day-1', adults: 2, children: 2, infants: 1 }],
-        dandiyaPairs: 2,
+        productSelections: [{ productId: 'product-primary', quantity: 2 }],
       },
       DEFAULT_CONFIG,
     );
 
     assert.equal(result.familyPassesApplied, 1);
     assert.equal(result.familyPassSavings, 6);
-    assert.equal(result.totalAmount, 50); // 40 family pass + 10 dandiya + 0 infant
+    assert.equal(result.totalAmount, 50); // 40 family pass + 10 product + 0 infant
   });
 
   it('handles mixed all-days and single-day attendees accurately', () => {
@@ -53,12 +53,12 @@ describe('calculateBookingPrice', () => {
         allDaysChildren: 1,
         allDaysInfants: 0,
         daySelections: [{ dayId: 'day-2', adults: 3, children: 2, infants: 0 }],
-        dandiyaPairs: 1,
+        productSelections: [{ productId: 'product-primary', quantity: 1 }],
       },
       DEFAULT_CONFIG,
     );
 
-    // 60 + 30 (all days) + 40 (1 family pass for 2A+2C) + 15 (remaining 1A) + 5 (dandiya) = 150
+    // 60 + 30 (all days) + 40 (1 family pass for 2A+2C) + 15 (remaining 1A) + 5 (product) = 150
     assert.equal(result.totalAmount, 150);
     assert.equal(result.familyPassesApplied, 1);
   });
@@ -75,7 +75,7 @@ describe('calculateBookingPrice', () => {
           { dayId: 'day-3', adults: 1, children: 0, infants: 0 },
           { dayId: 'day-4', adults: 1, children: 0, infants: 0 },
         ],
-        dandiyaPairs: 0,
+        productSelections: [],
       },
       DEFAULT_CONFIG,
     );
@@ -100,7 +100,7 @@ describe('validateBookingPayload', () => {
           allDaysChildren: 0,
           allDaysInfants: 0,
           daySelections: [],
-          dandiyaPairs: 0,
+          productSelections: [],
         },
         paymentMethod: 'CARD_SIMULATED',
       },
@@ -125,7 +125,7 @@ describe('validateBookingPayload', () => {
           allDaysChildren: 1,
           allDaysInfants: 0,
           daySelections: [],
-          dandiyaPairs: 0,
+          productSelections: [],
         },
         paymentMethod: 'CARD_SIMULATED',
       },
@@ -146,7 +146,7 @@ describe('validateBookingPayload hardening', () => {
       allDaysChildren: 0,
       allDaysInfants: 0,
       daySelections: [] as Array<{ dayId: string; adults: number; children: number; infants: number }>,
-      dandiyaPairs: 0,
+      productSelections: [],
     },
     paymentMethod: 'CARD_SIMULATED' as const,
   };
@@ -180,11 +180,15 @@ describe('validateBookingPayload hardening', () => {
     assert.ok(issues.some((i) => i.field === 'payer.age'));
   });
 
-  it('requires a ticket (sticks-only selections are empty)', () => {
+  it('requires a ticket (product-only selections are empty)', () => {
     const issues = validateBookingPayload(
       {
         ...basePayload,
-        selection: { ...basePayload.selection, allDaysAdults: 0, dandiyaPairs: 2 },
+        selection: {
+          ...basePayload.selection,
+          allDaysAdults: 0,
+          productSelections: [{ productId: 'product-primary', quantity: 2 }],
+        },
       },
       DEFAULT_CONFIG,
     );
@@ -209,10 +213,9 @@ describe('validateBookingPayload hardening', () => {
         ...basePayload,
         selection: {
           ...basePayload.selection,
-          dandiyaPairs: 5,
           productSelections: [
-            { productId: 'product-dandiya', quantity: 2 },
-            { productId: 'product-dandiya', quantity: 3 },
+            { productId: 'product-primary', quantity: 2 },
+            { productId: 'product-primary', quantity: 3 },
           ],
         },
       },
@@ -221,19 +224,18 @@ describe('validateBookingPayload hardening', () => {
     assert.ok(duplicate.some((i) => i.messageKey === 'validation.duplicateProduct'));
   });
 
-  it('rejects productSelections inconsistent with dandiyaPairs', () => {
+  it('accepts valid product selections alongside a ticket', () => {
     const issues = validateBookingPayload(
       {
         ...basePayload,
         selection: {
           ...basePayload.selection,
-          dandiyaPairs: 10,
-          productSelections: [{ productId: 'product-dandiya', quantity: 0 }],
+          productSelections: [{ productId: 'product-primary', quantity: 2 }],
         },
       },
       DEFAULT_CONFIG,
     );
-    assert.ok(issues.some((i) => i.messageKey === 'validation.productSelectionMismatch'));
+    assert.equal(issues.length, 0);
   });
 
   it('evaluates accompaniment on merged duplicate day entries', () => {
@@ -248,7 +250,7 @@ describe('validateBookingPayload hardening', () => {
             { dayId: 'day-1', adults: 0, children: 1, infants: 0 },
             { dayId: 'day-1', adults: 1, children: 0, infants: 0 },
           ],
-          dandiyaPairs: 0,
+          productSelections: [],
         },
       },
       DEFAULT_CONFIG,

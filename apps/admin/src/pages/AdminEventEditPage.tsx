@@ -29,7 +29,6 @@ function createNewEventTemplate(): FestivalPricingConfig {
     description: '',
     heroImageUrl: defaultHero,
     galleryImageUrls: [defaultHero],
-    addonLabel: 'Add-On Product',
     products: [
       {
         id: `prod-${Date.now()}`,
@@ -52,7 +51,6 @@ function createNewEventTemplate(): FestivalPricingConfig {
     familyPassPrice: 40,
     familyPassAdults: 2,
     familyPassChildren: 2,
-    dandiyaStickPrice: 5,
     festivalDays: [
       {
         id: `day-${Date.now()}`,

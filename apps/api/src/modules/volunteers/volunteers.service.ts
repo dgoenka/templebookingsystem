@@ -12,7 +12,6 @@ import {
   type PaginatedVolunteerBookings,
   type SortDirection,
   type StaffUserProfile,
-  type VolunteerDashboardStats,
   type VolunteerSortField,
 } from '@garba/shared';
 import { BookingEntity } from '../bookings/entities/booking.entity';
@@ -203,7 +202,6 @@ export class VolunteersService {
         allDaysChildren: 0,
         allDaysInfants: 0,
         daySelections: [],
-        dandiyaPairs: 0,
       };
 
       if (resolvedDayId) {
@@ -241,7 +239,7 @@ export class VolunteersService {
   /**
    * Updates the delivered quantity for an ordered event product at the gate.
    * Enforces `0 <= deliveredQuantity <= orderedQuantity`, that the product
-   * exists on the event (legacy dandiya fallback aside), and that gate
+   * exists on the event, and that gate
    * distribution is open for it before handing anything out.
    */
   async setProductDistributed(
@@ -262,9 +260,7 @@ export class VolunteersService {
         : await this.configService.getActiveConfig();
       const eventProducts = getEventProducts(eventConfig);
       const product = eventProducts.find((p) => p && p.id === productId);
-      const isLegacyDandiyaFallback =
-        !product && productId === 'product-dandiya';
-      if (!product && !isLegacyDandiyaFallback) {
+      if (!product) {
         throw new BadRequestException('Unknown product for this event');
       }
 
@@ -273,9 +269,8 @@ export class VolunteersService {
         allDaysChildren: 0,
         allDaysInfants: 0,
         daySelections: [],
-        dandiyaPairs: 0,
       };
-      const orderedQty = getOrderedProductQuantity(selection, productId, eventConfig);
+      const orderedQty = getOrderedProductQuantity(selection, productId);
 
       if (orderedQty <= 0) {
         throw new BadRequestException(
@@ -363,7 +358,6 @@ export class VolunteersService {
     const configs = await this.configService.listEvents(true);
     const configById = new Map(configs.map((c) => [c.id, c]));
 
-    const dandiyaExpr = safeIntExpr(`"b"."selection"->>'dandiyaPairs'`);
     const allDaysTotalExpr = [
       safeIntExpr(`"b"."selection"->>'allDaysAdults'`),
       safeIntExpr(`"b"."selection"->>'allDaysChildren'`),
@@ -381,7 +375,6 @@ export class VolunteersService {
       totalRevenue: string;
       allDaysPasses: string;
       totalAttendees: string;
-      legacyPairs: string;
     }
     const aggRows = await this.bookingRepo
       .createQueryBuilder('b')
@@ -397,10 +390,6 @@ export class VolunteersService {
       )
       .addSelect(`COALESCE(SUM(${safeIntExpr(`"b"."selection"->>'allDaysAdults'`)} + ${safeIntExpr(`"b"."selection"->>'allDaysChildren'`)}) , 0)`, 'allDaysPasses')
       .addSelect(`COALESCE(SUM(${allDaysTotalExpr} + ${dayHeadcountExpr}), 0)`, 'totalAttendees')
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN "b"."selection"->'productSelections' IS NULL OR "b"."selection"->'productSelections' = '[]'::jsonb THEN ${dandiyaExpr} ELSE 0 END), 0)`,
-        'legacyPairs',
-      )
       .groupBy(`"b"."eventId"`)
       .getRawMany<AggRow>();
 
@@ -437,10 +426,7 @@ export class VolunteersService {
       deliveredByEvent.get(key)!.set(row.productId, Number(row.qty ?? 0));
     }
 
-    const buildProducts = (
-      eventId: string | null,
-      legacyPairs: number,
-    ): EventProductStats[] => {
+    const buildProducts = (eventId: string | null): EventProductStats[] => {
       const config = eventId ? configById.get(eventId) : undefined;
       const catalogue = config ? getEventProducts(config) : [];
       const byId = new Map<string, EventProductStats>();
@@ -471,16 +457,6 @@ export class VolunteersService {
       for (const [productId, qty] of deliveredByEvent.get(key) ?? []) {
         ensure(productId, 0, qty);
       }
-      // Legacy dandiyaPairs-only bookings belong to the primary product.
-      if (legacyPairs > 0) {
-        const primary = catalogue[0];
-        if (primary) {
-          ensure(primary.id, legacyPairs, 0);
-        } else {
-          ensure('product-dandiya', legacyPairs, 0);
-        }
-      }
-
       const products = [...byId.values()];
       for (const product of products) {
         product.pendingDeliveryQty = Math.max(
@@ -513,7 +489,7 @@ export class VolunteersService {
         totalRevenue: Math.round(Number(row?.totalRevenue ?? 0) * 100) / 100,
         allDaysPasses: Number(row?.allDaysPasses ?? 0),
         totalAttendees: Number(row?.totalAttendees ?? 0),
-        products: buildProducts(config.id, Number(row?.legacyPairs ?? 0)),
+        products: buildProducts(config.id),
       });
     }
 
@@ -535,7 +511,7 @@ export class VolunteersService {
         totalRevenue: Math.round(Number(row.totalRevenue) * 100) / 100,
         allDaysPasses: Number(row.allDaysPasses),
         totalAttendees: Number(row.totalAttendees),
-        products: buildProducts(row.eventId, Number(row.legacyPairs ?? 0)),
+        products: buildProducts(row.eventId),
       });
     }
 
@@ -596,42 +572,6 @@ export class VolunteersService {
       events,
       dailyBookings,
       generatedAt: new Date().toISOString(),
-    };
-  }
-
-  /**
-   * Computes aggregate door & revenue statistics for volunteers in SQL.
-   */
-  async getDashboardStats(): Promise<VolunteerDashboardStats> {
-    const dandiyaExpr = safeIntExpr(`"b"."selection"->>'dandiyaPairs'`);
-    const allDaysExpr = `${safeIntExpr(`"b"."selection"->>'allDaysAdults'`)} + ${safeIntExpr(`"b"."selection"->>'allDaysChildren'`)}`;
-    const row = await this.bookingRepo
-      .createQueryBuilder('b')
-      .select('COUNT(*)', 'totalBookings')
-      .addSelect(`COUNT(*) FILTER (WHERE "b"."status" = 'PAID')`, 'paidBookings')
-      .addSelect(`COUNT(*) FILTER (WHERE "b"."checkedIn" = true)`, 'checkedInBookings')
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN "b"."status" = 'PAID' THEN ${MONEY_EXPR} ELSE 0 END), 0)`,
-        'totalRevenue',
-      )
-      .addSelect(`COALESCE(SUM(${dandiyaExpr}), 0)`, 'totalDandiyaPairs')
-      .addSelect(`COALESCE(SUM(${allDaysExpr}), 0)`, 'totalAllDaysPasses')
-      .getRawOne<{
-        totalBookings: string;
-        paidBookings: string;
-        checkedInBookings: string;
-        totalRevenue: string;
-        totalDandiyaPairs: string;
-        totalAllDaysPasses: string;
-      }>();
-
-    return {
-      totalBookings: Number(row?.totalBookings ?? 0),
-      paidBookings: Number(row?.paidBookings ?? 0),
-      checkedInBookings: Number(row?.checkedInBookings ?? 0),
-      totalRevenue: Math.round((Number(row?.totalRevenue ?? 0) + Number.EPSILON) * 100) / 100,
-      totalDandiyaPairs: Number(row?.totalDandiyaPairs ?? 0),
-      totalAllDaysPasses: Number(row?.totalAllDaysPasses ?? 0),
     };
   }
 }

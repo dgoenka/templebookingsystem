@@ -43,7 +43,7 @@ export class BookingsService {
   /**
    * Computes an authoritative live price quote using the active festival config.
    *
-   * @param selection Ticket and Dandiya selections.
+   * @param selection Ticket and product selections.
    */
   async calculateQuote(
     selection: BookingSelectionInput & { eventId?: string },

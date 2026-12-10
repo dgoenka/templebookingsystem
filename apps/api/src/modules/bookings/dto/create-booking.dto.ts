@@ -55,10 +55,10 @@ export class DayAttendeeSelectionDto implements DayAttendeeSelection {
 }
 
 /**
- * DTO for the full ticket and Dandiya stick selection.
+ * DTO for the full ticket and product selection.
  */
 export class ProductSelectionDto {
-  @ApiProperty({ example: 'product-dandiya' })
+  @ApiProperty({ example: 'product-primary' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
@@ -106,12 +106,6 @@ export class BookingSelectionDto implements BookingSelectionInput {
   @ValidateNested({ each: true })
   @Type(() => DayAttendeeSelectionDto)
   daySelections: DayAttendeeSelectionDto[];
-
-  @ApiProperty({ example: 2, minimum: 0, maximum: 99 })
-  @IsInt()
-  @Min(0)
-  @Max(99)
-  dandiyaPairs: number;
 
   @ApiPropertyOptional({ type: [ProductSelectionDto] })
   @IsOptional()

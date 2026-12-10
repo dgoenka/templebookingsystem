@@ -87,7 +87,6 @@ function sanitizeSelection(raw: unknown): BookingSelectionInput | null {
     allDaysChildren: sanitizeCount(sel.allDaysChildren),
     allDaysInfants: sanitizeCount(sel.allDaysInfants),
     daySelections,
-    dandiyaPairs: sanitizeCount(sel.dandiyaPairs),
     ...(productSelections.length > 0 ? { productSelections } : {}),
   };
 }
@@ -168,7 +167,7 @@ export function hasMeaningfulBookingProgress(progress: SavedBookingProgress | nu
     s.allDaysAdults +
       s.allDaysChildren +
       s.allDaysInfants +
-      s.dandiyaPairs +
+      (s.productSelections ?? []).reduce((sum, p) => sum + p.quantity, 0) +
       s.daySelections.reduce((sum, d) => sum + d.adults + d.children + d.infants, 0) >
     0;
   return (

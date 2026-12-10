@@ -74,19 +74,20 @@ export function getLatestOpenedDay(days: FestivalDay[]): FestivalDay | undefined
 }
 
 /**
- * Returns the configured products for an event, falling back to the legacy Dandiya add-on.
+ * Returns the configured products for an event, synthesizing a single
+ * disabled placeholder when an event has no products configured.
  */
 export function getEventProducts(
-  config: Pick<FestivalPricingConfig, 'products' | 'addonLabel' | 'dandiyaStickPrice'>,
+  config: Pick<FestivalPricingConfig, 'products'>,
 ): EventProduct[] {
   if (config.products && config.products.length > 0) {
     return config.products;
   }
   return [
     {
-      id: 'product-dandiya',
-      name: config.addonLabel?.trim() || 'Dandiya Sticks',
-      price: config.dandiyaStickPrice ?? 0,
+      id: 'product-primary',
+      name: 'Product',
+      price: 0,
       isOpenForDistribution: false,
     },
   ];
@@ -118,9 +119,9 @@ function toNonNegativeInt(value: number | undefined): number {
  *    `familyPassAdults` + `familyPassChildren` is automatically bundled into a
  *    Family Pass whenever doing so is cheaper than individual day passes.
  * 3. Under-5 (below `childMinAge`) attendees are tracked at $0 for accurate door headcounts.
- * 4. Dandiya sticks are priced per pair regardless of days attended.
+ * 4. Event products are priced per unit regardless of days attended.
  *
- * @param selection User's current ticket and Dandiya selections.
+ * @param selection User's current ticket and product selections.
  * @param config Active festival pricing and day configuration.
  * @returns Deterministic itemized pricing breakdown.
  */
@@ -139,7 +140,6 @@ export function calculateBookingPrice(
   const allDaysAdults = allDaysEnabled ? toNonNegativeInt(selection.allDaysAdults) : 0;
   const allDaysChildren = allDaysEnabled ? toNonNegativeInt(selection.allDaysChildren) : 0;
   const allDaysInfants = allDaysEnabled ? toNonNegativeInt(selection.allDaysInfants) : 0;
-  const dandiyaPairs = toNonNegativeInt(selection.dandiyaPairs);
 
   // 1. All-Days Passes
   if (allDaysEnabled && allDaysAdults > 0) {
@@ -284,7 +284,7 @@ export function calculateBookingPrice(
     }
   }
 
-  // 3. Event Products / Dandiya Sticks
+  // 3. Event Products
   const products = getEventProducts(config);
   let totalProductQty = 0;
 
@@ -297,7 +297,7 @@ export function calculateBookingPrice(
       if (!product) continue;
       const subtotal = roundCurrency(qty * product.price);
       lineItems.push({
-        key: 'dandiya_sticks',
+        key: 'product',
         productId: product.id,
         productName: product.name,
         quantity: qty,
@@ -307,20 +307,6 @@ export function calculateBookingPrice(
       totalAmount += subtotal;
       totalProductQty += qty;
     }
-  } else if (dandiyaPairs > 0) {
-    const primaryProduct = products[0];
-    const unitPrice = primaryProduct ? primaryProduct.price : config.dandiyaStickPrice;
-    const subtotal = roundCurrency(dandiyaPairs * unitPrice);
-    lineItems.push({
-      key: 'dandiya_sticks',
-      productId: primaryProduct?.id ?? 'product-dandiya',
-      productName: primaryProduct?.name ?? (config.addonLabel || 'Dandiya Sticks'),
-      quantity: dandiyaPairs,
-      unitPrice,
-      subtotal,
-    });
-    totalAmount += subtotal;
-    totalProductQty = dandiyaPairs;
   }
 
   // 4. Smart hint: if user picked individual passes on enough days that All-Days is cheaper
@@ -345,7 +331,7 @@ export function calculateBookingPrice(
     totalHeadcountSummary: {
       allDaysPeople: allDaysAdults + allDaysChildren + allDaysInfants,
       maxSingleDayPeople,
-      dandiyaPairs: totalProductQty,
+      totalProductQty,
     },
     totalAmount: roundCurrency(totalAmount),
     currency: config.currency,

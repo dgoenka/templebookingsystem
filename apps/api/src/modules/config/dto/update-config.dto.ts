@@ -91,7 +91,7 @@ export class FestivalDayDto implements FestivalDay {
  * DTO representing a configurable product associated with an event.
  */
 export class EventProductDto implements EventProduct {
-  @ApiProperty({ example: 'product-dandiya' })
+  @ApiProperty({ example: 'product-primary' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
@@ -182,13 +182,6 @@ export class UpdateFestivalConfigDto {
   @IsString({ each: true })
   @MaxLength(500, { each: true })
   galleryImageUrls?: string[];
-
-  @ApiPropertyOptional({ example: 'Dandiya Sticks' })
-  @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @MaxLength(120)
-  addonLabel?: string;
 
   @ApiPropertyOptional({ type: [EventProductDto] })
   @IsOptional()
@@ -293,12 +286,6 @@ export class UpdateFestivalConfigDto {
   @Max(99)
   familyPassChildren?: number;
 
-  @ApiPropertyOptional({ example: 5 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Max(1000000)
-  dandiyaStickPrice?: number;
 
   @ApiPropertyOptional({ type: [FestivalDayDto] })
   @IsOptional()

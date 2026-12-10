@@ -45,9 +45,6 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
   @Column({ type: 'jsonb', default: [] })
   galleryImageUrls?: string[];
 
-  @Column({ type: 'varchar', length: 120, default: 'Dandiya Sticks' })
-  addonLabel?: string;
-
   @Column({ type: 'jsonb', default: [] })
   products?: EventProduct[];
 
@@ -92,9 +89,6 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
 
   @Column({ type: 'int', default: 2 })
   familyPassChildren: number;
-
-  @Column({ type: 'double precision', default: 5 })
-  dandiyaStickPrice: number;
 
   @Column({ type: 'jsonb', default: [] })
   festivalDays: FestivalDay[];

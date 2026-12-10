@@ -154,8 +154,6 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
 
   const syncPrimaryProduct = (nextProducts: EventProduct[]): Partial<FestivalPricingConfig> => ({
     products: nextProducts,
-    addonLabel: nextProducts[0]?.name ?? form.addonLabel,
-    dandiyaStickPrice: nextProducts[0]?.price ?? form.dandiyaStickPrice,
   });
 
   const updateProduct = (index: number, patch: Partial<EventProduct>) => {

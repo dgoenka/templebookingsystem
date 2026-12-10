@@ -125,13 +125,12 @@ export class BookingEntity {
       allDaysChildren: 0,
       allDaysInfants: 0,
       daySelections: [],
-      dandiyaPairs: 0,
     };
     const pricing: PricingBreakdown = this.pricing ?? {
       lineItems: [],
       familyPassesApplied: 0,
       familyPassSavings: 0,
-      totalHeadcountSummary: { allDaysPeople: 0, maxSingleDayPeople: 0, dandiyaPairs: 0 },
+      totalHeadcountSummary: { allDaysPeople: 0, maxSingleDayPeople: 0, totalProductQty: 0 },
       totalAmount: 0,
       currency: 'USD',
       suggestAllDaysUpgrade: false,

@@ -138,6 +138,24 @@ export function HomePage() {
   const [galleryDragOffset, setGalleryDragOffset] = useState(0);
   const galleryDragStartRef = useRef<{ x: number; pointerId: number } | null>(null);
   const galleryViewportRef = useRef<HTMLDivElement | null>(null);
+  const galleryHoverRef = useRef(false);
+
+  // Auto-advance the event-detail carousel every 3s while the modal/drawer
+  // is open; pauses during drag/hover, resets after manual navigation,
+  // and respects prefers-reduced-motion.
+  useEffect(() => {
+    if (!readMoreOpen || !readMoreEvent) return;
+    const gallery = Array.from(
+      new Set((readMoreEvent.galleryImageUrls ?? []).filter(Boolean)),
+    );
+    if (gallery.length <= 1) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => {
+      if (galleryDragStartRef.current !== null || galleryHoverRef.current) return;
+      setGallerySlide((prev) => (prev + 1) % gallery.length);
+    }, 3000);
+    return () => clearInterval(id);
+  }, [readMoreOpen, readMoreEvent, gallerySlide]);
 
   const openReadMore = (ev: FestivalPricingConfig) => {
     setDrawerDragY(0);
@@ -280,16 +298,18 @@ export function HomePage() {
           <Grid size={{ xs: 12, md: 6 }}>
             <Stack direction="row" spacing={1}>
               <TextField
-                size="small"
                 fullWidth
                 placeholder={t('confirmation.lookupPlaceholder')}
                 inputProps={{ 'aria-label': t('confirmation.lookupPlaceholder') }}
                 value={lookupCode}
                 onChange={(e) => setLookupCode(e.target.value)}
                 sx={{
+                  height: 44,
                   bgcolor: '#FFFFFF',
                   borderRadius: 1,
                   '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
+                  '& .MuiOutlinedInput-root': { height: '100%' },
+                  '& .MuiInputBase-input': { height: '100%', boxSizing: 'border-box' },
                 }}
               />
               <Button
@@ -298,6 +318,7 @@ export function HomePage() {
                 size="medium"
                 aria-label={t('confirmation.lookupButton')}
                 sx={{
+                  height: 44,
                   bgcolor: '#FFD54F',
                   color: '#4A101E',
                   fontWeight: 800,
@@ -321,6 +342,7 @@ export function HomePage() {
                 aria-label={t('home.scanQr')}
                 onClick={() => setScannerOpen(true)}
                 sx={{
+                  height: 44,
                   borderColor: 'rgba(255, 255, 255, 0.5)',
                   color: '#FFFFFF',
                   fontWeight: 700,
@@ -683,6 +705,12 @@ export function HomePage() {
                <Box sx={{ width: 'min(440px, 100%)' }}>
                 <Box
                   ref={galleryViewportRef}
+                  onPointerEnter={() => {
+                    galleryHoverRef.current = true;
+                  }}
+                  onPointerLeave={() => {
+                    galleryHoverRef.current = false;
+                  }}
                   role="region"
                   aria-roledescription="carousel"
                   aria-label={`${readMoreEvent.festivalName} photos`}

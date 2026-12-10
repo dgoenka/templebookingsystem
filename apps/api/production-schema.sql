@@ -36,3 +36,55 @@ ALTER TABLE staff_users
 
 CREATE UNIQUE INDEX IF NOT EXISTS "IDX_staff_users_resetTokenHash"
   ON staff_users ("resetTokenHash");
+
+-- ===========================================================================
+-- Generic-product refactor (clean break, no compatibility fields):
+-- `dandiyaPairs` -> canonical `productSelections`, default product id
+-- `product-dandiya` -> `product-primary`, drop `dandiyaStickPrice`/`addonLabel`.
+-- ===========================================================================
+
+-- 1) Rename the default product id everywhere it is stored in jsonb.
+UPDATE festival_configs
+  SET products = replace(products::text, 'product-dandiya', 'product-primary')::jsonb
+  WHERE products::text LIKE '%product-dandiya%';
+
+UPDATE festival_configs
+  SET translations = replace(translations::text, 'product-dandiya', 'product-primary')::jsonb
+  WHERE translations::text LIKE '%product-dandiya%';
+
+UPDATE bookings
+  SET selection = replace(selection::text, 'product-dandiya', 'product-primary')::jsonb
+  WHERE selection::text LIKE '%product-dandiya%';
+
+UPDATE bookings
+  SET "deliveredProductQuantities" = replace("deliveredProductQuantities"::text, 'product-dandiya', 'product-primary')::jsonb
+  WHERE "deliveredProductQuantities"::text LIKE '%product-dandiya%';
+
+UPDATE bookings
+  SET "distributedProductIds" = replace("distributedProductIds"::text, 'product-dandiya', 'product-primary')::jsonb
+  WHERE "distributedProductIds"::text LIKE '%product-dandiya%';
+
+-- 2) Synthesize productSelections from legacy dandiyaPairs where missing
+--    (attributed to the event's primary product).
+UPDATE bookings b
+  SET selection = jsonb_set(
+    b.selection,
+    '{productSelections}',
+    jsonb_build_array(jsonb_build_object(
+      'productId', COALESCE(
+        (SELECT c.products->0->>'id' FROM festival_configs c WHERE c.id::text = b."eventId" LIMIT 1),
+        'product-primary'
+      ),
+      'quantity', (b.selection->>'dandiyaPairs')::int
+    ))
+  )
+  WHERE COALESCE(b.selection->>'dandiyaPairs', '0') ~ '^[0-9]+$'
+    AND (b.selection->>'dandiyaPairs')::int > 0
+    AND COALESCE(jsonb_array_length(b.selection->'productSelections'), 0) = 0;
+
+-- 3) Strip the legacy field from every stored selection.
+UPDATE bookings SET selection = selection - 'dandiyaPairs';
+
+-- 4) Drop the legacy pricing columns (product prices live on products[]).
+ALTER TABLE festival_configs DROP COLUMN IF EXISTS "dandiyaStickPrice";
+ALTER TABLE festival_configs DROP COLUMN IF EXISTS "addonLabel";

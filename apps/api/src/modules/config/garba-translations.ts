@@ -19,7 +19,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'Night 9 - Navami Finale',
     },
     productNames: {
-      'product-dandiya': 'Dandiya Sticks',
+      'product-primary': 'Dandiya Sticks',
     },
   },
   hi: {
@@ -40,7 +40,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'रात्रि 9 - नवमी समापन',
     },
     productNames: {
-      'product-dandiya': 'डांडिया स्टिक्स',
+      'product-primary': 'डांडिया स्टिक्स',
     },
   },
   gu: {
@@ -61,7 +61,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'રાત્રી 9 - નવમી પૂર્ણાહુતિ',
     },
     productNames: {
-      'product-dandiya': 'દાંડિયા સ્ટિક્સ',
+      'product-primary': 'દાંડિયા સ્ટિક્સ',
     },
   },
   bn: {
@@ -82,7 +82,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'রাত ৯ - নবমী সমাপনী',
     },
     productNames: {
-      'product-dandiya': 'ডান্ডিয়া স্টিকস',
+      'product-primary': 'ডান্ডিয়া স্টিকস',
     },
   },
   ta: {
@@ -103,7 +103,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'இரவு 9 - நவமி நிறைவு விழா',
     },
     productNames: {
-      'product-dandiya': 'தாண்டியா குச்சிகள்',
+      'product-primary': 'தாண்டியா குச்சிகள்',
     },
   },
   te: {
@@ -124,7 +124,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'రాత్రి 9 - నవమి ముగింపు వేడుక',
     },
     productNames: {
-      'product-dandiya': 'దాండియా కర్రలు',
+      'product-primary': 'దాండియా కర్రలు',
     },
   },
   kn: {
@@ -145,7 +145,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'ರಾತ್ರಿ 9 - ನವಮಿ ಸಮಾರೋಪ',
     },
     productNames: {
-      'product-dandiya': 'ದಾಂಡಿಯಾ ಕೋಲುಗಳು',
+      'product-primary': 'ದಾಂಡಿಯಾ ಕೋಲುಗಳು',
     },
   },
   ml: {
@@ -166,7 +166,7 @@ export const DEFAULT_GARBA_TRANSLATIONS: Partial<Record<SupportedLocale, Localiz
       'day-9': 'രാത്രി 9 - നവമി സമാപനം',
     },
     productNames: {
-      'product-dandiya': 'ദാണ്ഡിയ സ്റ്റിക്കുകൾ',
+      'product-primary': 'ദാണ്ഡിയ സ്റ്റിക്കുകൾ',
     },
   },
 };

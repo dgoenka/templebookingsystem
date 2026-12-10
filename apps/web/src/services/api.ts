@@ -5,7 +5,6 @@ import type {
   FestivalPricingConfig,
   PaginatedVolunteerBookings,
   PricingBreakdown,
-  VolunteerDashboardStats,
 } from '@garba/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
@@ -192,10 +191,6 @@ export const apiClient = {
     return request<PaginatedVolunteerBookings>(`/volunteers/bookings${qs ? `?${qs}` : ''}`);
   },
 
-  /** Fetches aggregate metrics for the volunteer dashboard. */
-  getVolunteerStats(): Promise<VolunteerDashboardStats> {
-    return request<VolunteerDashboardStats>('/volunteers/stats');
-  },
 
   /** Toggles door check-in status for a booking. */
   setCheckIn(bookingId: string, checkedIn: boolean): Promise<BookingRecord> {
