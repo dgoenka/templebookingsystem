@@ -61,6 +61,7 @@ export const guTranslations = {
     summaryTitle: 'લાઇવ બુકિંગ સારાંશ',
     emptySummary: 'તમારો કુલ જોવા માટે ઓછામાં ઓછો એક પાસ પસંદ કરો.',
     totalLabel: 'કુલ ચૂકવવાપાત્ર',
+    nonRefundable: 'બધા બુકિંગ નોન-રિફંડેબલ છે.',
     proceedToPay: 'પુષ્ટિ કરો અને {{total}} ચૂકવો',
     processing: 'બુકિંગ પ્રક્રિયા ચાલુ છે...',
     fullName: 'પૂરું નામ',

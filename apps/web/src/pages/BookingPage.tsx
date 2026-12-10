@@ -57,6 +57,14 @@ export function BookingPage() {
     [config, i18n.language],
   );
 
+  // Confirmation replaces the form in place: jump straight to the top
+  // (instant, no smooth scroll) so the pass is visible immediately.
+  useEffect(() => {
+    if (confirmedBooking) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, [confirmedBooking]);
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>

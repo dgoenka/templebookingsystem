@@ -19,6 +19,7 @@ import {
   type PricingBreakdown,
 } from '@garba/shared';
 import * as crypto from 'node:crypto';
+import { generateTextPdf, type PdfLine } from '../../common/pdf.util';
 import { isUniqueViolation } from '../../common/pg-errors.util';
 import { FestivalConfigService } from '../config/config.service';
 import { STORAGE_PROVIDER, type IStorageProvider } from '../storage/storage.interface';
@@ -317,6 +318,66 @@ export class BookingsService {
     // No stored artifact (storage failure at create time, cleared volume):
     // regenerate from the booking record instead of dead-ending the payer.
     return JSON.stringify(record, null, 2);
+  }
+
+  /**
+   * Generates a printable PDF receipt for a booking (download format).
+   * Rendered from the booking record + event config; no stored artifact needed.
+   */
+  async getReceiptPdf(confirmationCode: string): Promise<Buffer> {
+    const record = await this.findByConfirmationCode(confirmationCode);
+    let festivalName = 'Temple Festival';
+    try {
+      const config = record.eventId
+        ? await this.configService.getEventBySlugOrId(record.eventId)
+        : await this.configService.getActiveConfig();
+      festivalName = config.festivalName;
+    } catch {
+      // Fall through with the generic title for legacy/orphaned bookings.
+    }
+
+    const money = (amount: number) => `${amount.toFixed(2)} ${record.pricing.currency}`;
+    const lines: PdfLine[] = [
+      { text: festivalName, size: 18, bold: true },
+      { text: 'Booking Confirmation', size: 13, bold: true },
+      { text: '' },
+      { text: `Confirmation Code: ${record.confirmationCode}`, size: 13, bold: true },
+      { text: `Status: ${record.status}` },
+      { text: `Payment Method: ${record.paymentMethod}` },
+      {
+        text: `Issued: ${record.createdAt ? new Date(record.createdAt).toISOString().replace('T', ' ').slice(0, 19) : ''}`,
+      },
+      { text: '' },
+      { text: 'Guest Details', size: 12, bold: true },
+      { text: `Name: ${record.payer.fullName}` },
+      { text: `Email: ${record.payer.email}` },
+      { text: `Phone: ${record.payer.phone}` },
+      { text: `Age: ${record.payer.age}` },
+    ];
+    if (record.notes) {
+      lines.push({ text: `Notes: ${record.notes}` });
+    }
+    lines.push({ text: '' }, { text: 'Items', size: 12, bold: true });
+    for (const item of record.pricing.lineItems) {
+      const label = item.productName ?? item.key;
+      const daySuffix = item.dayLabel ? ` (${item.dayLabel})` : '';
+      lines.push({
+        text: `${label}${daySuffix}  x${item.quantity}  @ ${money(item.unitPrice)}  =  ${money(item.subtotal)}`,
+      });
+    }
+    if (record.pricing.familyPassSavings > 0) {
+      lines.push({
+        text: `Family Pass savings: -${money(record.pricing.familyPassSavings)}`,
+      });
+    }
+    lines.push(
+      { text: '' },
+      { text: `Total: ${money(record.pricing.totalAmount)}`, size: 14, bold: true },
+      { text: '' },
+      { text: 'All bookings are non-refundable.' },
+      { text: 'Please show this confirmation code at the temple gate.' },
+    );
+    return generateTextPdf(lines);
   }
 
   /**

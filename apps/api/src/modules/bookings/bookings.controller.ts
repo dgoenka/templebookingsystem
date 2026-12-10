@@ -1,8 +1,20 @@
-import { Body, Controller, Get, Header, Headers, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { BookingRecord, PricingBreakdown } from '@garba/shared';
 import { RateLimit } from '../../common/rate-limit.decorator';
 import { BookingsService } from './bookings.service';
+import { WalletService } from './wallet.service';
 import { BookingSelectionDto, CreateBookingDto } from './dto/create-booking.dto';
 
 /**
@@ -11,7 +23,10 @@ import { BookingSelectionDto, CreateBookingDto } from './dto/create-booking.dto'
 @ApiTags('Bookings')
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly bookingsService: BookingsService) {}
+  constructor(
+    private readonly bookingsService: BookingsService,
+    private readonly walletService: WalletService,
+  ) {}
 
   /**
    * Calculates an itemized price quote without creating a booking.
@@ -68,15 +83,62 @@ export class BookingsController {
   }
 
   /**
-   * Downloads the stored receipt JSON artifact for a booking.
+   * Downloads the booking receipt: JSON by default, PDF with `?format=pdf`.
    */
   @Get(':confirmationCode/receipt')
   @RateLimit({ limit: 60, windowMs: 60_000 })
-  @Header('Content-Type', 'application/json')
-  @ApiOperation({ summary: 'Download stored booking receipt' })
+  @ApiOperation({ summary: 'Download booking receipt (JSON or PDF)' })
   @ApiParam({ name: 'confirmationCode', example: 'GRB-A1B2C3' })
-  @ApiResponse({ status: 200, description: 'Stored receipt JSON returned.' })
-  async getReceipt(@Param('confirmationCode') confirmationCode: string): Promise<string> {
+  @ApiResponse({ status: 200, description: 'Stored receipt JSON or generated PDF returned.' })
+  async getReceipt(
+    @Param('confirmationCode') confirmationCode: string,
+    @Query('format') format: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string | StreamableFile> {
+    if (format === 'pdf') {
+      const pdf = await this.bookingsService.getReceiptPdf(confirmationCode);
+      return new StreamableFile(pdf, {
+        type: 'application/pdf',
+        disposition: `attachment; filename="receipt-${confirmationCode.toUpperCase()}.pdf"`,
+      });
+    }
+    res.setHeader('Content-Type', 'application/json');
     return this.bookingsService.getReceiptContent(confirmationCode);
+  }
+
+  /**
+   * Downloads an Apple Wallet pass (.pkpass). Requires Apple pass
+   * certificates to be configured server-side (501 otherwise).
+   */
+  @Get(':confirmationCode/wallet/apple')
+  @RateLimit({ limit: 20, windowMs: 60_000 })
+  @ApiOperation({ summary: 'Download Apple Wallet pass (.pkpass)' })
+  @ApiParam({ name: 'confirmationCode', example: 'GRB-A1B2C3' })
+  @ApiResponse({ status: 200, description: 'Signed .pkpass bundle.' })
+  @ApiResponse({ status: 501, description: 'Apple Wallet not configured on this server.' })
+  async getAppleWalletPass(
+    @Param('confirmationCode') confirmationCode: string,
+  ): Promise<StreamableFile> {
+    const pass = await this.walletService.getApplePass(confirmationCode);
+    return new StreamableFile(pass, {
+      type: 'application/vnd.apple.pkpass',
+      disposition: `attachment; filename="pass-${confirmationCode.toUpperCase()}.pkpass"`,
+    });
+  }
+
+  /**
+   * Returns a Google Wallet "Save to Google Wallet" URL for the booking.
+   * Requires Google Wallet service-account credentials (501 otherwise).
+   */
+  @Get(':confirmationCode/wallet/google')
+  @RateLimit({ limit: 20, windowMs: 60_000 })
+  @ApiOperation({ summary: 'Get Google Wallet save URL' })
+  @ApiParam({ name: 'confirmationCode', example: 'GRB-A1B2C3' })
+  @ApiResponse({ status: 200, description: 'Save-to-Google-Wallet URL.' })
+  @ApiResponse({ status: 501, description: 'Google Wallet not configured on this server.' })
+  async getGoogleWallet(
+    @Param('confirmationCode') confirmationCode: string,
+  ): Promise<{ saveUrl: string }> {
+    return this.walletService.getGoogleWalletSaveUrl(confirmationCode);
   }
 }

@@ -61,6 +61,7 @@ export const bnTranslations = {
     summaryTitle: 'লাইভ বুকিং সারসংক্ষেপ',
     emptySummary: 'আপনার মোট দেখতে কমপক্ষে একটি পাস নির্বাচন করুন।',
     totalLabel: 'মোট প্রদেয়',
+    nonRefundable: 'সব বুকিং অফেরতযোগ্য।',
     proceedToPay: 'নিশ্চিত করুন ও {{total}} পেমেন্ট করুন',
     processing: 'বুকিং প্রক্রিয়াধীন...',
     fullName: 'পূর্ণ নাম',

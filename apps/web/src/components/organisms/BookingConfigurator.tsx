@@ -803,6 +803,15 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                   total: formatCurrency(pricing.totalAmount, pricing.currency),
                 })}
           </Button>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            align="center"
+            display="block"
+            sx={{ mt: 1.25 }}
+          >
+            {t('booking.nonRefundable')}
+          </Typography>
         </CardContent>
       </Card>
     </Stack>

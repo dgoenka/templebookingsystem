@@ -61,6 +61,7 @@ export const knTranslations = {
     summaryTitle: 'ಲೈವ್ ಬುಕಿಂಗ್ ಸಾರಾಂಶ',
     emptySummary: 'ನಿಮ್ಮ ಒಟ್ಟು ಮೊತ್ತವನ್ನು ನೋಡಲು ಕನಿಷ್ಠ ಒಂದು ಪಾಸ್ ಆಯ್ಕೆಮಾಡಿ.',
     totalLabel: 'ಒಟ್ಟು ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ',
+    nonRefundable: 'ಎಲ್ಲಾ ಬುಕಿಂಗ್‌ಗಳು ಮರುಪಾವತಿಸಲಾಗದವು.',
     proceedToPay: 'ದೃಢೀಕರಿಸಿ & {{total}} ಪಾವತಿಸಿ',
     processing: 'ಬುಕಿಂಗ್ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ...',
     fullName: 'ಪೂರ್ಣ ಹೆಸರು',

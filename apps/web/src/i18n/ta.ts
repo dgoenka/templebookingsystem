@@ -61,6 +61,7 @@ export const taTranslations = {
     summaryTitle: 'நேரடி முன்பதிவு சுருக்கம்',
     emptySummary: 'உங்கள் மொத்ததைக் காண குறைந்தது ஒரு பாஸைத் தேர்ந்தெடுக்கவும்.',
     totalLabel: 'மொத்த தொகை',
+    nonRefundable: 'அனைத்து முன்பதிவுகளும் மீட்டளிக்கப்படாதவை.',
     proceedToPay: 'உறுதி செய்து {{total}} செலுத்தவும்',
     processing: 'முன்பதிவு செயலாக்கப்படுகிறது...',
     fullName: 'முழு பெயர்',

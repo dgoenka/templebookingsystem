@@ -63,6 +63,7 @@ export const hiTranslations = {
     summaryTitle: 'लाइव बुकिंग सारांश',
     emptySummary: 'अपना कुल देखने के लिए कम से कम एक पास चुनें।',
     totalLabel: 'कुल देय राशि',
+    nonRefundable: 'सभी बुकिंग गैर-वापसी योग्य हैं।',
     proceedToPay: 'पुष्टि करें और {{total}} भुगतान करें',
     processing: 'बुकिंग प्रक्रिया में...',
     fullName: 'पूरा नाम',

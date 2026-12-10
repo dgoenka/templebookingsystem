@@ -61,6 +61,7 @@ export const mlTranslations = {
     summaryTitle: 'തത്സമയ ബുക്കിംഗ് സംഗ്രഹം',
     emptySummary: 'നിങ്ങളുടെ ആകെ തുക കാണാൻ കുറഞ്ഞത് ഒരു പാസ് തിരഞ്ഞെടുക്കുക.',
     totalLabel: 'ആകെ നൽകേണ്ട തുക',
+    nonRefundable: 'എല്ലാ ബുക്കിംഗുകളും റീഫണ്ട് ചെയ്യാനാവില്ല.',
     proceedToPay: 'ഉറപ്പാക്കി {{total}} അടയ്ക്കുക',
     processing: 'ബുക്കിംഗ് പ്രോസസ്സ് ചെയ്യുന്നു...',
     fullName: 'പൂർണ്ണ നാമം',

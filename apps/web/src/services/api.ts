@@ -166,9 +166,36 @@ export const apiClient = {
     return request<BookingRecord>(`/bookings/${encodeURIComponent(code)}`);
   },
 
-  /** Returns the direct download URL for a booking's stored receipt JSON. */
-  getReceiptUrl(code: string): string {
-    return `${API_BASE}/bookings/${encodeURIComponent(code)}/receipt`;
+  /** Downloads the Apple Wallet pass (.pkpass) as a Blob. */
+  async downloadApplePass(code: string): Promise<Blob> {
+    const response = await fetch(
+      `${API_BASE}/bookings/${encodeURIComponent(code)}/wallet/apple`,
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+    if (!response.ok) {
+      let message = `Request failed (${response.status})`;
+      try {
+        const data = (await response.json()) as { message?: string };
+        if (data.message) message = data.message;
+      } catch {
+        // Keep generic message
+      }
+      throw new ApiError(message, response.status);
+    }
+    return response.blob();
+  },
+
+  /** Returns the Google Wallet "Save to Google Wallet" URL for a booking. */
+  getGoogleWalletSaveUrl(code: string): Promise<{ saveUrl: string }> {
+    return request<{ saveUrl: string }>(
+      `/bookings/${encodeURIComponent(code)}/wallet/google`,
+    );
+  },
+
+  /** Returns the direct download URL for a booking receipt (JSON by default, or PDF). */
+  getReceiptUrl(code: string, format?: 'pdf' | 'json'): string {
+    const base = `${API_BASE}/bookings/${encodeURIComponent(code)}/receipt`;
+    return format ? `${base}?format=${format}` : base;
   },
 
   /** Lists bookings for the volunteer door dashboard. */

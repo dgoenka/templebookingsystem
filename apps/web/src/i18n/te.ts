@@ -61,6 +61,7 @@ export const teTranslations = {
     summaryTitle: 'లైవ్ బుకింగ్ సారాంశం',
     emptySummary: 'మీ మొత్తాన్ని చూడటానికి కనీసం ఒక పాస్‌ను ఎంచుకోండి.',
     totalLabel: 'మొత్తం చెల్లించాల్సినది',
+    nonRefundable: 'అన్ని బుకింగ్‌లు రీఫండ్ చేయబడవు.',
     proceedToPay: 'నిర్ధారించి {{total}} చెల్లించండి',
     processing: 'బుకింగ్ ప్రాసెస్ అవుతోంది...',
     fullName: 'పూర్తి పేరు',

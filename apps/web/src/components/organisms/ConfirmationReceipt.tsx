@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -7,12 +8,15 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
+import AddCircleIcon from '@mui/icons-material/AddCircle';
+import AppleIcon from '@mui/icons-material/Apple';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DownloadIcon from '@mui/icons-material/Download';
 import PrintIcon from '@mui/icons-material/Print';
-import AddCircleIcon from '@mui/icons-material/AddCircle';
 import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
 import { QRCodeSVG } from 'qrcode.react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../services/api';
 import { StatusChip } from '../atoms/StatusChip';
@@ -37,13 +41,60 @@ export function ConfirmationReceipt({
   onBookAnother,
 }: ConfirmationReceiptProps) {
   const { t } = useTranslation();
+  const [walletBusy, setWalletBusy] = useState<'apple' | 'google' | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isAppleDevice =
+    /iPad|iPhone|iPod/.test(userAgent) ||
+    (typeof navigator !== 'undefined' &&
+      navigator.platform === 'MacIntel' &&
+      navigator.maxTouchPoints > 1);
+  const isAndroidDevice = /Android/.test(userAgent);
+  // Show the platform-native button; on desktop/other, show both.
+  const showApple = isAppleDevice || !isAndroidDevice;
+  const showGoogle = isAndroidDevice || !isAppleDevice;
+
+  const handleAppleWallet = async () => {
+    setWalletBusy('apple');
+    setWalletError(null);
+    try {
+      const blob = await apiClient.downloadApplePass(booking.confirmationCode);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${booking.confirmationCode}.pkpass`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setWalletError(err instanceof Error ? err.message : 'Could not add to Apple Wallet.');
+    } finally {
+      setWalletBusy(null);
+    }
+  };
+
+  const handleGoogleWallet = async () => {
+    setWalletBusy('google');
+    setWalletError(null);
+    try {
+      const { saveUrl } = await apiClient.getGoogleWalletSaveUrl(booking.confirmationCode);
+      window.open(saveUrl, '_blank', 'noopener');
+    } catch (err) {
+      setWalletError(err instanceof Error ? err.message : 'Could not add to Google Wallet.');
+    } finally {
+      setWalletBusy(null);
+    }
+  };
 
   return (
     <Card sx={{ maxWidth: 680, mx: 'auto', borderWidth: 2, borderColor: 'success.main' }}>
       <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
-        <Stack spacing={2.5} alignItems="center" textAlign="center">
-          <CheckCircleIcon color="success" sx={{ fontSize: 56 }} />
-          <Typography variant="h4">
+        <Stack spacing={{ xs: 2, sm: 2.5 }} alignItems="center" textAlign="center">
+          <CheckCircleIcon color="success" sx={{ fontSize: { xs: 44, sm: 56 } }} />
+          <Typography
+            variant="h4"
+            sx={{ fontSize: { xs: '1.35rem', sm: '2.125rem' }, lineHeight: 1.25 }}
+          >
             {booking.status === 'PENDING_COUNTER'
               ? t('confirmation.pendingTitle')
               : t('confirmation.title')}
@@ -51,18 +102,29 @@ export function ConfirmationReceipt({
 
           <Box
             sx={{
-              px: 4,
-              py: 2,
+              px: { xs: 2, sm: 4 },
+              py: { xs: 1.5, sm: 2 },
               borderRadius: 1.5,
               bgcolor: 'rgba(184, 59, 29, 0.07)',
               border: '2px dashed',
               borderColor: 'primary.main',
+              maxWidth: '100%',
+              boxSizing: 'border-box',
             }}
           >
             <Typography variant="caption" color="text.secondary" display="block">
               {t('confirmation.codeLabel')}
             </Typography>
-            <Typography variant="h3" color="primary.main" sx={{ letterSpacing: 2 }}>
+            <Typography
+              color="primary.main"
+              sx={{
+                fontSize: { xs: '1.15rem', sm: '1.75rem' },
+                fontWeight: 800,
+                letterSpacing: { xs: 0.5, sm: 2 },
+                wordBreak: 'break-all',
+                lineHeight: 1.3,
+              }}
+            >
               {booking.confirmationCode}
             </Typography>
           </Box>
@@ -78,6 +140,8 @@ export function ConfirmationReceipt({
               flexDirection: 'column',
               alignItems: 'center',
               gap: 0.75,
+              width: { xs: 132, sm: 156 },
+              '& svg': { width: '100%', height: 'auto', display: 'block' },
             }}
           >
             <QRCodeSVG
@@ -96,16 +160,30 @@ export function ConfirmationReceipt({
           <Typography variant="body2" color="text.secondary">
             {t('confirmation.showAtDoor')}
           </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {t('booking.nonRefundable')}
+          </Typography>
         </Stack>
 
         <Divider sx={{ my: 3 }} />
 
-        <Stack spacing={1} sx={{ mb: 3 }}>
-          <Typography variant="subtitle2" color="text.secondary">
-            {booking.payer.fullName} • {booking.payer.email} • {booking.payer.phone}
+        <Stack spacing={0.5} sx={{ mb: 3 }} alignItems="center" textAlign="center">
+          <Typography variant="subtitle1" fontWeight={700} sx={{ wordBreak: 'break-word' }}>
+            {booking.payer.fullName}
+          </Typography>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ wordBreak: 'break-all', lineHeight: 1.6 }}
+          >
+            {booking.payer.email}
+            <Box component="span" sx={{ mx: 0.75 }}>
+              •
+            </Box>
+            {booking.payer.phone}
           </Typography>
           {booking.notes && (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
               {t('confirmation.notesLabel')}: {booking.notes}
             </Typography>
           )}
@@ -113,25 +191,44 @@ export function ConfirmationReceipt({
 
         <PriceBreakdownList pricing={booking.pricing} config={config} />
 
+        {walletError && (
+          <Alert severity="error" sx={{ mt: 3 }}>
+            {walletError}
+          </Alert>
+        )}
+
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1.5}
           sx={{ mt: 4 }}
           justifyContent="center"
+          flexWrap="wrap"
+          useFlexGap
         >
           <Button
             variant="outlined"
             startIcon={<DownloadIcon />}
             component="a"
-            href={apiClient.getReceiptUrl(booking.confirmationCode)}
-            download={`${booking.confirmationCode}.json`}
+            href={apiClient.getReceiptUrl(booking.confirmationCode, 'pdf')}
+            download={`${booking.confirmationCode}.pdf`}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
           >
             {t('confirmation.downloadReceipt')}
           </Button>
-          <Button variant="outlined" startIcon={<PrintIcon />} onClick={() => window.print()}>
+          <Button
+            variant="outlined"
+            startIcon={<PrintIcon />}
+            onClick={() => window.print()}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
             {t('confirmation.printPass')}
           </Button>
-          <Button variant="contained" startIcon={<AddCircleIcon />} onClick={onBookAnother}>
+          <Button
+            variant="contained"
+            startIcon={<AddCircleIcon />}
+            onClick={onBookAnother}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
             {t('confirmation.bookAnother')}
           </Button>
         </Stack>
