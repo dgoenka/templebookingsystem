@@ -47,15 +47,16 @@ export function StaffNavbar() {
           disableGutters
           sx={{
             minHeight: { xs: 56, sm: 64 },
-            gap: { xs: 1, sm: 2 },
+            gap: { xs: 0.75, sm: 2 },
             justifyContent: 'space-between',
           }}
         >
-          {/* Left: Burger menu (mobile) + App icon & title */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, flexGrow: 1, minWidth: 0 }}>
+          {/* Left: Burger menu + App icon & title */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1.25 }, flexGrow: 1, minWidth: 0 }}>
             <IconButton
               color="inherit"
               edge="start"
+              size="small"
               aria-label="Open navigation menu"
               onClick={() => setNavDrawerOpen(true)}
             >
@@ -144,13 +145,13 @@ export function StaffNavbar() {
               </Box>
             </Drawer>
 
-            <AdminPanelSettingsIcon sx={{ fontSize: { xs: 24, sm: 28 }, color: '#FFD54F', flexShrink: 0 }} />
+            <AdminPanelSettingsIcon sx={{ fontSize: { xs: 20, sm: 28 }, color: '#FFD54F', flexShrink: 0 }} />
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 variant="h6"
                 lineHeight={1.15}
                 noWrap
-                sx={{ fontSize: { xs: '1.05rem', sm: '1.25rem' } }}
+                sx={{ fontSize: { xs: '0.92rem', sm: '1.25rem' }, fontWeight: 700 }}
               >
                 Temple Staff Portal
               </Typography>
@@ -177,7 +178,8 @@ export function StaffNavbar() {
                   sx={{
                     bgcolor: 'rgba(255,255,255,0.18)',
                     color: '#FFF',
-                    maxWidth: { xs: 130, sm: 'none' },
+                    maxWidth: { xs: 100, sm: 'none' },
+                    fontSize: { xs: '0.72rem', sm: '0.8125rem' },
                     '&:hover': { bgcolor: 'rgba(255,255,255,0.28)' },
                   }}
                 />
