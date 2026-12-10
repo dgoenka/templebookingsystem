@@ -288,3 +288,22 @@ export interface VolunteerDashboardStats {
   totalDandiyaPairs: number;
   totalAllDaysPasses: number;
 }
+
+export type VolunteerSortField =
+  | 'createdAt'
+  | 'confirmationCode'
+  | 'payerName'
+  | 'totalAmount'
+  | 'status';
+
+export type SortDirection = 'asc' | 'desc';
+
+/**
+ * Paginated response for the volunteer door check-in list.
+ */
+export interface PaginatedVolunteerBookings {
+  items: BookingRecord[];
+  total: number;
+  page: number;
+  limit: number;
+}

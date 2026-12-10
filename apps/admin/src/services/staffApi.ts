@@ -4,8 +4,11 @@ import type {
   FestivalPricingConfig,
   LoginPayload,
   LoginResponse,
+  PaginatedVolunteerBookings,
+  SortDirection,
   StaffUserProfile,
   VolunteerDashboardStats,
+  VolunteerSortField,
 } from '@garba/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
@@ -185,14 +188,22 @@ export const staffApi = {
     status?: string;
     checkedIn?: string;
     dayId?: string;
-  }): Promise<BookingRecord[]> {
+    page?: number;
+    limit?: number;
+    sortBy?: VolunteerSortField;
+    sortOrder?: SortDirection;
+  }): Promise<PaginatedVolunteerBookings> {
     const query = new URLSearchParams();
     if (params.search) query.set('search', params.search);
     if (params.status) query.set('status', params.status);
     if (params.checkedIn) query.set('checkedIn', params.checkedIn);
     if (params.dayId) query.set('dayId', params.dayId);
+    if (params.page !== undefined) query.set('page', String(params.page));
+    if (params.limit !== undefined) query.set('limit', String(params.limit));
+    if (params.sortBy) query.set('sortBy', params.sortBy);
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder);
     const qs = query.toString();
-    return request<BookingRecord[]>(`/volunteers/bookings${qs ? `?${qs}` : ''}`);
+    return request<PaginatedVolunteerBookings>(`/volunteers/bookings${qs ? `?${qs}` : ''}`);
   },
 
   getVolunteerStats(): Promise<VolunteerDashboardStats> {

@@ -76,7 +76,7 @@ export class SeedService implements OnApplicationBootstrap {
       });
     }
     const existingCount = await this.bookingRepo.count();
-    if (existingCount > 0) {
+    if (existingCount >= 25) {
       this.logger.log(`Database already contains ${existingCount} bookings; skipping seed.`);
       return;
     }
@@ -241,12 +241,203 @@ export class SeedService implements OnApplicationBootstrap {
       },
     ];
 
-    for (const sample of dummySamples) {
+    const extraSamples: Array<{
+      code: string;
+      checkedIn: boolean;
+      payload: CreateBookingPayload;
+    }> = [
+      {
+        code: 'GRB-2001H',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Aarav Mehta', email: 'aarav.mehta@example.com', phone: '+1 555-301-1101', age: 29, preferredLocale: 'gu' },
+          selection: { allDaysAdults: 2, allDaysChildren: 0, allDaysInfants: 0, daySelections: [], dandiyaPairs: 2 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2002J',
+        checkedIn: true,
+        payload: {
+          payer: { fullName: 'Neha Sharma', email: 'neha.sharma@example.com', phone: '+1 555-302-1102', age: 34, preferredLocale: 'hi' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-1', adults: 2, children: 1, infants: 0 }], dandiyaPairs: 3 },
+          paymentMethod: 'UPI_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2003K',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Vikram Patel', email: 'vikram.patel@example.com', phone: '+1 555-303-1103', age: 41, preferredLocale: 'gu' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-2', adults: 3, children: 2, infants: 1 }], dandiyaPairs: 4 },
+          paymentMethod: 'COUNTER_RESERVED',
+        },
+      },
+      {
+        code: 'GRB-2004L',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Kavita Iyer', email: 'kavita.iyer@example.com', phone: '+1 555-304-1104', age: 31, preferredLocale: 'ta' },
+          selection: { allDaysAdults: 1, allDaysChildren: 1, allDaysInfants: 0, daySelections: [], dandiyaPairs: 2 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2005M',
+        checkedIn: true,
+        payload: {
+          payer: { fullName: 'Arjun Nair', email: 'arjun.nair@example.com', phone: '+1 555-305-1105', age: 27, preferredLocale: 'ml' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-1', adults: 4, children: 0, infants: 0 }, { dayId: 'day-3', adults: 4, children: 0, infants: 0 }], dandiyaPairs: 4 },
+          paymentMethod: 'UPI_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2006N',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Ritu Agarwal', email: 'ritu.agarwal@example.com', phone: '+1 555-306-1106', age: 39, preferredLocale: 'hi' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-4', adults: 2, children: 2, infants: 0 }], dandiyaPairs: 0 },
+          paymentMethod: 'COUNTER_RESERVED',
+        },
+      },
+      {
+        code: 'GRB-2007P',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Devansh Joshi', email: 'devansh.j@example.com', phone: '+1 555-307-1107', age: 24, preferredLocale: 'gu' },
+          selection: { allDaysAdults: 1, allDaysChildren: 0, allDaysInfants: 0, daySelections: [], dandiyaPairs: 1 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2008Q',
+        checkedIn: true,
+        payload: {
+          payer: { fullName: 'Meera Krishnan', email: 'meera.k@example.com', phone: '+1 555-308-1108', age: 44, preferredLocale: 'ta' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-5', adults: 2, children: 3, infants: 1 }], dandiyaPairs: 5 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2009R',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Karan Malhotra', email: 'karan.m@example.com', phone: '+1 555-309-1109', age: 33, preferredLocale: 'hi' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-6', adults: 2, children: 0, infants: 0 }], dandiyaPairs: 2 },
+          paymentMethod: 'COUNTER_RESERVED',
+        },
+      },
+      {
+        code: 'GRB-2010S',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Pooja Desai', email: 'pooja.desai@example.com', phone: '+1 555-310-1110', age: 37, preferredLocale: 'gu' },
+          selection: { allDaysAdults: 3, allDaysChildren: 2, allDaysInfants: 0, daySelections: [], dandiyaPairs: 5 },
+          paymentMethod: 'UPI_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2011T',
+        checkedIn: true,
+        payload: {
+          payer: { fullName: 'Suresh Babu', email: 'suresh.babu@example.com', phone: '+1 555-311-1111', age: 52, preferredLocale: 'te' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-7', adults: 2, children: 1, infants: 0 }], dandiyaPairs: 2 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2012U',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Ishita Banerjee', email: 'ishita.b@example.com', phone: '+1 555-312-1112', age: 26, preferredLocale: 'bn' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-8', adults: 5, children: 0, infants: 0 }], dandiyaPairs: 5 },
+          paymentMethod: 'UPI_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2013V',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Manish Tiwari', email: 'manish.t@example.com', phone: '+1 555-313-1113', age: 40, preferredLocale: 'hi' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-9', adults: 2, children: 2, infants: 1 }], dandiyaPairs: 3 },
+          paymentMethod: 'COUNTER_RESERVED',
+        },
+      },
+      {
+        code: 'GRB-2014W',
+        checkedIn: true,
+        payload: {
+          payer: { fullName: 'Nandini Rao', email: 'nandini.rao@example.com', phone: '+1 555-314-1114', age: 35, preferredLocale: 'kn' },
+          selection: { allDaysAdults: 2, allDaysChildren: 1, allDaysInfants: 1, daySelections: [], dandiyaPairs: 3 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2015X',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Harshvardhan Trivedi', email: 'harsh.t@example.com', phone: '+1 555-315-1115', age: 47, preferredLocale: 'gu' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-1', adults: 1, children: 1, infants: 0 }, { dayId: 'day-2', adults: 1, children: 1, infants: 0 }], dandiyaPairs: 2 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2016Y',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Shruti Gokhale', email: 'shruti.g@example.com', phone: '+1 555-316-1116', age: 30, preferredLocale: 'en' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-5', adults: 3, children: 1, infants: 0 }], dandiyaPairs: 4 },
+          paymentMethod: 'UPI_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2017Z',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Gaurav Bansal', email: 'gaurav.b@example.com', phone: '+1 555-317-1117', age: 32, preferredLocale: 'hi' },
+          selection: { allDaysAdults: 1, allDaysChildren: 2, allDaysInfants: 0, daySelections: [], dandiyaPairs: 2 },
+          paymentMethod: 'COUNTER_RESERVED',
+        },
+      },
+      {
+        code: 'GRB-2018A',
+        checkedIn: true,
+        payload: {
+          payer: { fullName: 'Lakshmi Menon', email: 'lakshmi.m@example.com', phone: '+1 555-318-1118', age: 49, preferredLocale: 'ml' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-3', adults: 2, children: 0, infants: 0 }], dandiyaPairs: 2 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2019B',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Tanvi Bhatt', email: 'tanvi.bhatt@example.com', phone: '+1 555-319-1119', age: 25, preferredLocale: 'gu' },
+          selection: { allDaysAdults: 2, allDaysChildren: 0, allDaysInfants: 0, daySelections: [], dandiyaPairs: 2 },
+          paymentMethod: 'UPI_SIMULATED',
+        },
+      },
+      {
+        code: 'GRB-2020C',
+        checkedIn: false,
+        payload: {
+          payer: { fullName: 'Raghavendra Kulkarni', email: 'raghav.k@example.com', phone: '+1 555-320-1120', age: 55, preferredLocale: 'kn' },
+          selection: { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0, daySelections: [{ dayId: 'day-6', adults: 4, children: 2, infants: 1 }], dandiyaPairs: 6 },
+          paymentMethod: 'CARD_SIMULATED',
+        },
+      },
+    ];
+
+    let seededCount = 0;
+    for (const sample of [...dummySamples, ...extraSamples]) {
+      const exists = await this.bookingRepo.exist({ where: { confirmationCode: sample.code } });
+      if (exists) continue;
       const pricing = calculateBookingPrice(sample.payload.selection, config);
       const status =
         sample.payload.paymentMethod === 'COUNTER_RESERVED' ? 'PENDING_COUNTER' : 'PAID';
 
       const entity = this.bookingRepo.create({
+        eventId: config.id,
         confirmationCode: sample.code,
         status,
         paymentMethod: sample.payload.paymentMethod,
@@ -259,8 +450,9 @@ export class SeedService implements OnApplicationBootstrap {
       });
 
       await this.bookingRepo.save(entity);
+      seededCount += 1;
     }
 
-    this.logger.log(`Seeded ${dummySamples.length} sample Garba bookings.`);
+    this.logger.log(`Seeded ${seededCount} sample Garba bookings.`);
   }
 }

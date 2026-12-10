@@ -27,16 +27,17 @@ export function VolunteerDoorPage() {
   const fetchData = useCallback(async () => {
     try {
       setError(null);
-      const [list, summary] = await Promise.all([
+      const [result, summary] = await Promise.all([
         apiClient.listVolunteerBookings({
           search,
           status: statusFilter,
           checkedIn: checkedInFilter,
           dayId: dayFilter,
+          limit: 100,
         }),
         apiClient.getVolunteerStats(),
       ]);
-      setBookings(list);
+      setBookings(result.items);
       setStats(summary);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load volunteer door list');

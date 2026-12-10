@@ -9,7 +9,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
-import type { BookingRecord, VolunteerDashboardStats } from '@garba/shared';
+import type {
+  BookingRecord,
+  PaginatedVolunteerBookings,
+  SortDirection,
+  VolunteerDashboardStats,
+  VolunteerSortField,
+} from '@garba/shared';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
 import { type AuthenticatedRequest, JwtAuthGuard } from '../auth/guards/auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -83,14 +89,35 @@ export class VolunteersController {
   @ApiQuery({ name: 'status', required: false, enum: ['ALL', 'PAID', 'PENDING_COUNTER', 'CANCELLED'] })
   @ApiQuery({ name: 'checkedIn', required: false, enum: ['true', 'false'] })
   @ApiQuery({ name: 'dayId', required: false, description: 'Filter by festival day ID or ALL' })
-  @ApiResponse({ status: 200, description: 'Filtered booking list returned.' })
+  @ApiQuery({ name: 'page', required: false, description: '1-based page number (default 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default 10)' })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: ['createdAt', 'confirmationCode', 'payerName', 'totalAmount', 'status'],
+  })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
+  @ApiResponse({ status: 200, description: 'Filtered, sorted, paginated booking list returned.' })
   async listBookings(
     @Query('search') search?: string,
     @Query('status') status?: string,
     @Query('checkedIn') checkedIn?: string,
     @Query('dayId') dayId?: string,
-  ): Promise<BookingRecord[]> {
-    return this.volunteersService.listBookings({ search, status, checkedIn, dayId });
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: VolunteerSortField,
+    @Query('sortOrder') sortOrder?: SortDirection,
+  ): Promise<PaginatedVolunteerBookings> {
+    return this.volunteersService.listBookings({
+      search,
+      status,
+      checkedIn,
+      dayId,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+      sortBy,
+      sortOrder,
+    });
   }
 
   /**

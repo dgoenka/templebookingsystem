@@ -25,7 +25,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Typography,
 } from '@mui/material';
@@ -45,7 +47,9 @@ import {
   type FestivalDay,
   type FestivalPricingConfig,
   type PaymentMethod,
+  type SortDirection,
   type VolunteerDashboardStats,
+  type VolunteerSortField,
 } from '@garba/shared';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -64,6 +68,11 @@ const PAYMENT_MODE_LABELS: Record<PaymentMethod, string> = {
 
 export interface VolunteerDoorBoardProps {
   bookings: BookingRecord[];
+  totalCount?: number;
+  page?: number;
+  rowsPerPage?: number;
+  sortBy?: VolunteerSortField;
+  sortOrder?: SortDirection;
   stats?: VolunteerDashboardStats | null;
   config: FestivalPricingConfig;
   events?: FestivalPricingConfig[];
@@ -75,6 +84,9 @@ export interface VolunteerDoorBoardProps {
   onStatusFilterChange: (val: string) => void;
   onCheckedInFilterChange: (val: string) => void;
   onDayFilterChange: (val: string) => void;
+  onPageChange?: (page: number) => void;
+  onRowsPerPageChange?: (rowsPerPage: number) => void;
+  onSortChange?: (field: VolunteerSortField) => void;
   onToggleCheckIn: (bookingId: string, nextCheckedIn: boolean, dayId?: string) => void;
   onToggleDistribute?: (
     bookingId: string,
@@ -110,6 +122,11 @@ const LINE_ITEM_LABELS: Record<string, string> = {
  */
 export function VolunteerDoorBoard({
   bookings,
+  totalCount,
+  page = 0,
+  rowsPerPage = 10,
+  sortBy = 'createdAt',
+  sortOrder = 'desc',
   config,
   events,
   search,
@@ -120,6 +137,9 @@ export function VolunteerDoorBoard({
   onStatusFilterChange,
   onCheckedInFilterChange,
   onDayFilterChange,
+  onPageChange,
+  onRowsPerPageChange,
+  onSortChange,
   onToggleCheckIn,
   onToggleDistribute,
   onMarkPaid,
@@ -306,6 +326,43 @@ export function VolunteerDoorBoard({
 
       {(!isRegularVolunteer || search.trim().length > 0) && (
         <Card sx={{ width: '100%' }}>
+          {onSortChange && (
+            <Box
+              sx={{
+                display: { xs: 'flex', md: 'none' },
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+                px: 2,
+                py: 1.25,
+                borderBottom: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
+              <FormControl size="small" sx={{ flex: 1 }}>
+                <InputLabel>Sort By</InputLabel>
+                <Select
+                  label="Sort By"
+                  value={sortBy}
+                  onChange={(e) => onSortChange(e.target.value as VolunteerSortField)}
+                >
+                  <MenuItem value="createdAt">Created Time</MenuItem>
+                  <MenuItem value="confirmationCode">Confirmation Code</MenuItem>
+                  <MenuItem value="payerName">Payer Name</MenuItem>
+                  <MenuItem value="totalAmount">Total Amount</MenuItem>
+                  <MenuItem value="status">Payment Status</MenuItem>
+                </Select>
+              </FormControl>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => onSortChange(sortBy)}
+                sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+              >
+                {sortOrder === 'asc' ? 'Asc ↑' : 'Desc ↓'}
+              </Button>
+            </Box>
+          )}
           <TableContainer sx={{ width: '100%', overflowX: { xs: 'visible', md: 'auto' } }}>
           <Table
             size="small"
@@ -314,10 +371,46 @@ export function VolunteerDoorBoard({
           >
             <TableHead sx={{ display: { xs: 'none', md: 'table-header-group' } }}>
               <TableRow sx={{ bgcolor: 'rgba(107, 29, 47, 0.06)' }}>
-                <TableCell>Confirmation Code</TableCell>
-                <TableCell>Payer</TableCell>
-                <TableCell>Passes & Items</TableCell>
-                <TableCell align="right">Total</TableCell>
+                <TableCell sortDirection={sortBy === 'confirmationCode' ? sortOrder : false}>
+                  {onSortChange ? (
+                    <TableSortLabel
+                      active={sortBy === 'confirmationCode'}
+                      direction={sortBy === 'confirmationCode' ? sortOrder : 'asc'}
+                      onClick={() => onSortChange('confirmationCode')}
+                    >
+                      Confirmation Code
+                    </TableSortLabel>
+                  ) : (
+                    'Confirmation Code'
+                  )}
+                </TableCell>
+                <TableCell sortDirection={sortBy === 'payerName' ? sortOrder : false}>
+                  {onSortChange ? (
+                    <TableSortLabel
+                      active={sortBy === 'payerName'}
+                      direction={sortBy === 'payerName' ? sortOrder : 'asc'}
+                      onClick={() => onSortChange('payerName')}
+                    >
+                      Payer
+                    </TableSortLabel>
+                  ) : (
+                    'Payer'
+                  )}
+                </TableCell>
+                <TableCell>Passes &amp; Items</TableCell>
+                <TableCell align="right" sortDirection={sortBy === 'totalAmount' ? sortOrder : false}>
+                  {onSortChange ? (
+                    <TableSortLabel
+                      active={sortBy === 'totalAmount'}
+                      direction={sortBy === 'totalAmount' ? sortOrder : 'desc'}
+                      onClick={() => onSortChange('totalAmount')}
+                    >
+                      Total
+                    </TableSortLabel>
+                  ) : (
+                    'Total'
+                  )}
+                </TableCell>
                 <TableCell align="right">Door Action</TableCell>
               </TableRow>
             </TableHead>
@@ -647,6 +740,27 @@ export function VolunteerDoorBoard({
             </TableBody>
           </Table>
         </TableContainer>
+          {onPageChange && (
+            <TablePagination
+              component="div"
+              count={totalCount ?? bookings.length}
+              page={page}
+              onPageChange={(_, nextPage) => onPageChange(nextPage)}
+              rowsPerPage={rowsPerPage}
+              onRowsPerPageChange={(e) =>
+                onRowsPerPageChange?.(parseInt(e.target.value, 10))
+              }
+              rowsPerPageOptions={[10, 25, 50]}
+              sx={{
+                borderTop: '1px solid',
+                borderColor: 'divider',
+                '& .MuiTablePagination-toolbar': {
+                  flexWrap: 'wrap',
+                  justifyContent: { xs: 'center', sm: 'flex-end' },
+                },
+              }}
+            />
+          )}
         </Card>
       )}
 

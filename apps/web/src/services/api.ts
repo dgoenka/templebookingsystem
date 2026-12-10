@@ -3,6 +3,7 @@ import type {
   BookingSelectionInput,
   CreateBookingPayload,
   FestivalPricingConfig,
+  PaginatedVolunteerBookings,
   PricingBreakdown,
   VolunteerDashboardStats,
 } from '@garba/shared';
@@ -98,14 +99,18 @@ export const apiClient = {
     status?: string;
     checkedIn?: string;
     dayId?: string;
-  }): Promise<BookingRecord[]> {
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedVolunteerBookings> {
     const query = new URLSearchParams();
     if (params.search) query.set('search', params.search);
     if (params.status) query.set('status', params.status);
     if (params.checkedIn) query.set('checkedIn', params.checkedIn);
     if (params.dayId) query.set('dayId', params.dayId);
+    if (params.page !== undefined) query.set('page', String(params.page));
+    if (params.limit !== undefined) query.set('limit', String(params.limit));
     const qs = query.toString();
-    return request<BookingRecord[]>(`/volunteers/bookings${qs ? `?${qs}` : ''}`);
+    return request<PaginatedVolunteerBookings>(`/volunteers/bookings${qs ? `?${qs}` : ''}`);
   },
 
   /** Fetches aggregate metrics for the volunteer dashboard. */

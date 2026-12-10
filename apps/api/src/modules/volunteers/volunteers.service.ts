@@ -5,8 +5,11 @@ import {
   getEventProducts,
   getLatestOpenedDay,
   type BookingRecord,
+  type PaginatedVolunteerBookings,
+  type SortDirection,
   type StaffUserProfile,
   type VolunteerDashboardStats,
+  type VolunteerSortField,
 } from '@garba/shared';
 import { BookingEntity } from '../bookings/entities/booking.entity';
 import { FestivalConfigService } from '../config/config.service';
@@ -19,6 +22,10 @@ export interface VolunteerBookingFilter {
   status?: string;
   checkedIn?: string;
   dayId?: string;
+  page?: number;
+  limit?: number;
+  sortBy?: VolunteerSortField;
+  sortOrder?: SortDirection;
 }
 
 /**
@@ -34,50 +41,91 @@ export class VolunteersService {
   ) {}
 
   /**
-   * Lists bookings ordered newest-first with optional search and status filters.
+   * Lists bookings with optional search, status, day filters, sorting, and pagination.
    */
-  async listBookings(filter: VolunteerBookingFilter): Promise<BookingRecord[]> {
+  async listBookings(filter: VolunteerBookingFilter): Promise<PaginatedVolunteerBookings> {
     const all = await this.bookingRepo.find({
       order: { createdAt: 'DESC' },
     });
 
     const searchLower = filter.search?.trim().toLowerCase();
 
-    return all
-      .filter((booking) => {
-        if (filter.status && filter.status !== 'ALL' && booking.status !== filter.status) {
+    const filtered = all.filter((booking) => {
+      if (filter.status && filter.status !== 'ALL' && booking.status !== filter.status) {
+        return false;
+      }
+      if (filter.checkedIn === 'true' && !booking.checkedIn) {
+        return false;
+      }
+      if (filter.checkedIn === 'false' && booking.checkedIn) {
+        return false;
+      }
+      if (filter.dayId && filter.dayId !== 'ALL') {
+        const hasAllDays =
+          booking.selection.allDaysAdults > 0 ||
+          booking.selection.allDaysChildren > 0 ||
+          booking.selection.allDaysInfants > 0;
+        const hasDay = booking.selection.daySelections.some(
+          (d) => d.dayId === filter.dayId && d.adults + d.children + d.infants > 0,
+        );
+        if (!hasAllDays && !hasDay) {
           return false;
         }
-        if (filter.checkedIn === 'true' && !booking.checkedIn) {
+      }
+      if (searchLower) {
+        const matchesCode = booking.confirmationCode.toLowerCase().includes(searchLower);
+        const matchesName = booking.payer.fullName.toLowerCase().includes(searchLower);
+        const matchesEmail = booking.payer.email.toLowerCase().includes(searchLower);
+        const matchesPhone = booking.payer.phone.toLowerCase().includes(searchLower);
+        if (!matchesCode && !matchesName && !matchesEmail && !matchesPhone) {
           return false;
         }
-        if (filter.checkedIn === 'false' && booking.checkedIn) {
-          return false;
-        }
-        if (filter.dayId && filter.dayId !== 'ALL') {
-          const hasAllDays =
-            booking.selection.allDaysAdults > 0 ||
-            booking.selection.allDaysChildren > 0 ||
-            booking.selection.allDaysInfants > 0;
-          const hasDay = booking.selection.daySelections.some(
-            (d) => d.dayId === filter.dayId && d.adults + d.children + d.infants > 0,
-          );
-          if (!hasAllDays && !hasDay) {
-            return false;
-          }
-        }
-        if (searchLower) {
-          const matchesCode = booking.confirmationCode.toLowerCase().includes(searchLower);
-          const matchesName = booking.payer.fullName.toLowerCase().includes(searchLower);
-          const matchesEmail = booking.payer.email.toLowerCase().includes(searchLower);
-          const matchesPhone = booking.payer.phone.toLowerCase().includes(searchLower);
-          if (!matchesCode && !matchesName && !matchesEmail && !matchesPhone) {
-            return false;
-          }
-        }
-        return true;
-      })
-      .map((entity) => entity.toRecord());
+      }
+      return true;
+    });
+
+    const sortBy: VolunteerSortField = filter.sortBy ?? 'createdAt';
+    const dir = filter.sortOrder === 'asc' ? 1 : -1;
+
+    filtered.sort((a, b) => {
+      let cmp = 0;
+      switch (sortBy) {
+        case 'confirmationCode':
+          cmp = a.confirmationCode.localeCompare(b.confirmationCode);
+          break;
+        case 'payerName':
+          cmp = a.payer.fullName.localeCompare(b.payer.fullName);
+          break;
+        case 'totalAmount':
+          cmp = a.pricing.totalAmount - b.pricing.totalAmount;
+          break;
+        case 'status':
+          cmp = a.status.localeCompare(b.status);
+          break;
+        case 'createdAt':
+        default:
+          cmp = a.createdAt.getTime() - b.createdAt.getTime();
+          break;
+      }
+      if (cmp === 0) {
+        cmp = a.createdAt.getTime() - b.createdAt.getTime();
+      }
+      return cmp * dir;
+    });
+
+    const limit = Math.max(1, Math.min(100, Math.floor(filter.limit || 10)));
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const page = Math.max(1, Math.min(totalPages, Math.floor(filter.page || 1)));
+    const start = (page - 1) * limit;
+    const items = filtered.slice(start, start + limit).map((entity) => entity.toRecord());
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+    };
   }
 
   /**

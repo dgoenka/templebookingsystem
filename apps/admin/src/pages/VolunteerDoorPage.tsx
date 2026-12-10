@@ -2,6 +2,9 @@ import { Alert, Box, CircularProgress, Stack, Typography } from '@mui/material';
 import type {
   BookingRecord,
   FestivalPricingConfig,
+  PaginatedVolunteerBookings,
+  SortDirection,
+  VolunteerSortField,
 } from '@garba/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { VolunteerDoorBoard } from '../components/organisms/VolunteerDoorBoard';
@@ -25,32 +28,57 @@ export function VolunteerDoorPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [checkedInFilter, setCheckedInFilter] = useState('ALL');
   const [dayFilter, setDayFilter] = useState('ALL');
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [totalBookings, setTotalBookings] = useState(0);
+  const [sortBy, setSortBy] = useState<VolunteerSortField>('createdAt');
+  const [sortOrder, setSortOrder] = useState<SortDirection>('desc');
 
   const fetchData = useCallback(async () => {
     try {
       setError(null);
       const trimmedSearch = search.trim();
-      const [cfg, allEvents, list] = await Promise.all([
+      const [cfg, allEvents, result] = await Promise.all([
         staffApi.getConfig(),
         staffApi.listAllEvents().catch(() => [] as FestivalPricingConfig[]),
         isRegularVolunteer && !trimmedSearch
-          ? Promise.resolve<BookingRecord[]>([])
+          ? Promise.resolve<PaginatedVolunteerBookings>({
+              items: [],
+              total: 0,
+              page: 1,
+              limit: rowsPerPage,
+            })
           : staffApi.listVolunteerBookings({
               search,
               status: isRegularVolunteer ? 'ALL' : statusFilter,
               checkedIn: isRegularVolunteer ? 'ALL' : checkedInFilter,
               dayId: isRegularVolunteer ? 'ALL' : dayFilter,
+              page: page + 1,
+              limit: rowsPerPage,
+              sortBy,
+              sortOrder,
             }),
       ]);
       setConfig(cfg);
       setEvents(allEvents);
-      setBookings(list);
+      setBookings(result.items);
+      setTotalBookings(result.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load door list');
     } finally {
       setLoading(false);
     }
-  }, [isRegularVolunteer, search, statusFilter, checkedInFilter, dayFilter]);
+  }, [
+    isRegularVolunteer,
+    search,
+    statusFilter,
+    checkedInFilter,
+    dayFilter,
+    page,
+    rowsPerPage,
+    sortBy,
+    sortOrder,
+  ]);
 
   useEffect(() => {
     void fetchData();
@@ -114,16 +142,47 @@ export function VolunteerDoorPage() {
 
       <VolunteerDoorBoard
         bookings={bookings}
+        totalCount={totalBookings}
+        page={page}
+        rowsPerPage={rowsPerPage}
+        sortBy={sortBy}
+        sortOrder={sortOrder}
         config={config}
         events={events}
         search={search}
         statusFilter={statusFilter}
         checkedInFilter={checkedInFilter}
         dayFilter={dayFilter}
-        onSearchChange={setSearch}
-        onStatusFilterChange={setStatusFilter}
-        onCheckedInFilterChange={setCheckedInFilter}
-        onDayFilterChange={setDayFilter}
+        onSearchChange={(val) => {
+          setPage(0);
+          setSearch(val);
+        }}
+        onStatusFilterChange={(val) => {
+          setPage(0);
+          setStatusFilter(val);
+        }}
+        onCheckedInFilterChange={(val) => {
+          setPage(0);
+          setCheckedInFilter(val);
+        }}
+        onDayFilterChange={(val) => {
+          setPage(0);
+          setDayFilter(val);
+        }}
+        onPageChange={setPage}
+        onRowsPerPageChange={(nextRows) => {
+          setPage(0);
+          setRowsPerPage(nextRows);
+        }}
+        onSortChange={(field) => {
+          setPage(0);
+          if (sortBy === field) {
+            setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+          } else {
+            setSortBy(field);
+            setSortOrder(field === 'createdAt' || field === 'totalAmount' ? 'desc' : 'asc');
+          }
+        }}
         onToggleCheckIn={handleToggleCheckIn}
         onToggleDistribute={handleToggleDistribute}
         onMarkPaid={handleMarkPaid}
