@@ -30,7 +30,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import SportsKabaddiIcon from '@mui/icons-material/SportsKabaddi';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
 import {
   calculateBookingPrice,
   getEventProducts,
@@ -458,14 +458,18 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     });
   };
 
-  const dandiyaCard =
+  const productsCard =
     eventProducts.length > 0 ? (
       <Card>
         <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
           <SectionHeader
-            title={t('booking.stepDandiya')}
-            subtitle={t('booking.stepDandiyaDesc')}
-            icon={<SportsKabaddiIcon color="primary" />}
+            title={
+              eventProducts.length === 1
+                ? eventProducts[0].name
+                : t('booking.stepProducts')
+            }
+            subtitle={t('booking.stepProductsDesc')}
+            icon={<Inventory2Icon color="primary" />}
           />
           <Stack spacing={1.5}>
             {eventProducts.map((prod, idx) => (
@@ -753,7 +757,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
           ))}
         </Stack>
       )}
-      {dandiyaCard}
+      {productsCard}
     </Stack>
   );
 

@@ -31,6 +31,7 @@ import {
 } from 'class-validator';
 import type {
   BookingRecord,
+  DashboardOverview,
   PaginatedVolunteerBookings,
   SortDirection,
   VolunteerDashboardStats,
@@ -195,6 +196,18 @@ export class VolunteersController {
   @ApiResponse({ status: 200, description: 'Aggregate door and revenue stats.' })
   async getStats(): Promise<VolunteerDashboardStats> {
     return this.volunteersService.getDashboardStats();
+  }
+
+  /**
+   * Multi-event operations overview for the staff dashboard: per-event
+   * aggregates, per-product sales/delivery, and a 14-day booking series.
+   */
+  @Get('stats/overview')
+  @RequirePermissions('bookings:read')
+  @ApiOperation({ summary: 'Get multi-event dashboard overview (requires bookings:read)' })
+  @ApiResponse({ status: 200, description: 'Per-event and total operations overview.' })
+  async getOverview(): Promise<DashboardOverview> {
+    return this.volunteersService.getDashboardOverview();
   }
 
   /**

@@ -6,6 +6,9 @@ import {
   getLatestOpenedDay,
   getOrderedProductQuantity,
   type BookingRecord,
+  type DashboardOverview,
+  type EventDashboardStats,
+  type EventProductStats,
   type PaginatedVolunteerBookings,
   type SortDirection,
   type StaffUserProfile,
@@ -348,6 +351,252 @@ export class VolunteersService {
       }
       return booking.toRecord();
     });
+  }
+
+  /**
+   * Multi-event operations overview: per-event booking/revenue/check-in
+   * aggregates (SQL), per-product ordered-vs-delivered quantities for every
+   * product on every event, and a 14-day global booking series. Events with
+   * zero bookings are included so drafts/new events are visible.
+   */
+  async getDashboardOverview(): Promise<DashboardOverview> {
+    const configs = await this.configService.listEvents(true);
+    const configById = new Map(configs.map((c) => [c.id, c]));
+
+    const dandiyaExpr = safeIntExpr(`"b"."selection"->>'dandiyaPairs'`);
+    const allDaysTotalExpr = [
+      safeIntExpr(`"b"."selection"->>'allDaysAdults'`),
+      safeIntExpr(`"b"."selection"->>'allDaysChildren'`),
+      safeIntExpr(`"b"."selection"->>'allDaysInfants'`),
+    ].join(' + ');
+    const dayHeadcountExpr = `(SELECT COALESCE(SUM(${safeIntExpr(`d->>'adults'`)} + ${safeIntExpr(`d->>'children'`)} + ${safeIntExpr(`d->>'infants'`)}) , 0) FROM jsonb_array_elements(COALESCE("b"."selection"->'daySelections', '[]'::jsonb)) AS d)`;
+
+    interface AggRow {
+      eventId: string | null;
+      currency: string | null;
+      totalBookings: string;
+      paidBookings: string;
+      pendingBookings: string;
+      checkedInBookings: string;
+      totalRevenue: string;
+      allDaysPasses: string;
+      totalAttendees: string;
+      legacyPairs: string;
+    }
+    const aggRows = await this.bookingRepo
+      .createQueryBuilder('b')
+      .select(`"b"."eventId"`, 'eventId')
+      .addSelect(`MAX("b"."pricing"->>'currency')`, 'currency')
+      .addSelect('COUNT(*)', 'totalBookings')
+      .addSelect(`COUNT(*) FILTER (WHERE "b"."status" = 'PAID')`, 'paidBookings')
+      .addSelect(`COUNT(*) FILTER (WHERE "b"."status" = 'PENDING_COUNTER')`, 'pendingBookings')
+      .addSelect(`COUNT(*) FILTER (WHERE "b"."checkedIn" = true)`, 'checkedInBookings')
+      .addSelect(
+        `COALESCE(SUM(CASE WHEN "b"."status" = 'PAID' THEN ${MONEY_EXPR} ELSE 0 END), 0)`,
+        'totalRevenue',
+      )
+      .addSelect(`COALESCE(SUM(${safeIntExpr(`"b"."selection"->>'allDaysAdults'`)} + ${safeIntExpr(`"b"."selection"->>'allDaysChildren'`)}) , 0)`, 'allDaysPasses')
+      .addSelect(`COALESCE(SUM(${allDaysTotalExpr} + ${dayHeadcountExpr}), 0)`, 'totalAttendees')
+      .addSelect(
+        `COALESCE(SUM(CASE WHEN "b"."selection"->'productSelections' IS NULL OR "b"."selection"->'productSelections' = '[]'::jsonb THEN ${dandiyaExpr} ELSE 0 END), 0)`,
+        'legacyPairs',
+      )
+      .groupBy(`"b"."eventId"`)
+      .getRawMany<AggRow>();
+
+    interface ProductQtyRow {
+      eventId: string | null;
+      productId: string;
+      qty: string;
+    }
+    const orderedRows = (await this.bookingRepo.query(
+      `SELECT "b"."eventId" AS "eventId", p->>'productId' AS "productId",
+              SUM(${safeIntExpr(`p->>'quantity'`)} ) AS qty
+       FROM bookings b,
+            jsonb_array_elements(COALESCE("b"."selection"->'productSelections', '[]'::jsonb)) AS p
+       GROUP BY "b"."eventId", p->>'productId'`,
+    )) as ProductQtyRow[];
+    const deliveredRows = (await this.bookingRepo.query(
+      `SELECT "b"."eventId" AS "eventId", d.key AS "productId",
+              SUM(${safeIntExpr('d.value')}) AS qty
+       FROM bookings b,
+            jsonb_each_text(COALESCE("b"."deliveredProductQuantities", '{}'::jsonb)) AS d
+       GROUP BY "b"."eventId", d.key`,
+    )) as ProductQtyRow[];
+
+    const orderedByEvent = new Map<string, Map<string, number>>();
+    for (const row of orderedRows) {
+      const key = row.eventId ?? '';
+      if (!orderedByEvent.has(key)) orderedByEvent.set(key, new Map());
+      orderedByEvent.get(key)!.set(row.productId, Number(row.qty ?? 0));
+    }
+    const deliveredByEvent = new Map<string, Map<string, number>>();
+    for (const row of deliveredRows) {
+      const key = row.eventId ?? '';
+      if (!deliveredByEvent.has(key)) deliveredByEvent.set(key, new Map());
+      deliveredByEvent.get(key)!.set(row.productId, Number(row.qty ?? 0));
+    }
+
+    const buildProducts = (
+      eventId: string | null,
+      legacyPairs: number,
+    ): EventProductStats[] => {
+      const config = eventId ? configById.get(eventId) : undefined;
+      const catalogue = config ? getEventProducts(config) : [];
+      const byId = new Map<string, EventProductStats>();
+      const ensure = (productId: string, orderedQty: number, deliveredQty: number) => {
+        const existing = byId.get(productId);
+        if (existing) {
+          existing.orderedQty += orderedQty;
+          existing.deliveredQty += deliveredQty;
+          return existing;
+        }
+        const meta = catalogue.find((p) => p.id === productId);
+        const created: EventProductStats = {
+          productId,
+          name: meta?.name ?? productId,
+          price: meta?.price ?? 0,
+          orderedQty,
+          deliveredQty,
+          pendingDeliveryQty: 0,
+        };
+        byId.set(productId, created);
+        return created;
+      };
+
+      const key = eventId ?? '';
+      for (const [productId, qty] of orderedByEvent.get(key) ?? []) {
+        ensure(productId, qty, 0);
+      }
+      for (const [productId, qty] of deliveredByEvent.get(key) ?? []) {
+        ensure(productId, 0, qty);
+      }
+      // Legacy dandiyaPairs-only bookings belong to the primary product.
+      if (legacyPairs > 0) {
+        const primary = catalogue[0];
+        if (primary) {
+          ensure(primary.id, legacyPairs, 0);
+        } else {
+          ensure('product-dandiya', legacyPairs, 0);
+        }
+      }
+
+      const products = [...byId.values()];
+      for (const product of products) {
+        product.pendingDeliveryQty = Math.max(
+          0,
+          product.orderedQty - product.deliveredQty,
+        );
+      }
+      return products.sort((a, b) => b.orderedQty - a.orderedQty);
+    };
+
+    const events: EventDashboardStats[] = [];
+    const seenEventIds = new Set<string>();
+
+    for (const config of configs) {
+      seenEventIds.add(config.id);
+      const row = aggRows.find((r) => r.eventId === config.id);
+      const paid = Number(row?.paidBookings ?? 0);
+      const checkedIn = Number(row?.checkedInBookings ?? 0);
+      events.push({
+        eventId: config.id,
+        festivalName: config.festivalName,
+        slug: config.slug,
+        isPublished: config.isPublished !== false,
+        currency: config.currency,
+        totalBookings: Number(row?.totalBookings ?? 0),
+        paidBookings: paid,
+        pendingBookings: Number(row?.pendingBookings ?? 0),
+        checkedInBookings: checkedIn,
+        checkInRate: paid > 0 ? Math.round((checkedIn / paid) * 1000) / 10 : 0,
+        totalRevenue: Math.round(Number(row?.totalRevenue ?? 0) * 100) / 100,
+        allDaysPasses: Number(row?.allDaysPasses ?? 0),
+        totalAttendees: Number(row?.totalAttendees ?? 0),
+        products: buildProducts(config.id, Number(row?.legacyPairs ?? 0)),
+      });
+    }
+
+    // Bookings whose event no longer exists (or legacy null eventId).
+    for (const row of aggRows) {
+      if (row.eventId && seenEventIds.has(row.eventId)) continue;
+      const paid = Number(row.paidBookings);
+      const checkedIn = Number(row.checkedInBookings);
+      events.push({
+        eventId: row.eventId ?? null,
+        festivalName: 'Unknown / legacy event',
+        isPublished: false,
+        currency: row.currency || 'Unspecified',
+        totalBookings: Number(row.totalBookings),
+        paidBookings: paid,
+        pendingBookings: Number(row.pendingBookings),
+        checkedInBookings: checkedIn,
+        checkInRate: paid > 0 ? Math.round((checkedIn / paid) * 1000) / 10 : 0,
+        totalRevenue: Math.round(Number(row.totalRevenue) * 100) / 100,
+        allDaysPasses: Number(row.allDaysPasses),
+        totalAttendees: Number(row.totalAttendees),
+        products: buildProducts(row.eventId, Number(row.legacyPairs ?? 0)),
+      });
+    }
+
+    events.sort((a, b) => b.totalRevenue - a.totalRevenue || a.festivalName.localeCompare(b.festivalName));
+
+    const totals = {
+      totalBookings: 0,
+      paidBookings: 0,
+      pendingBookings: 0,
+      checkedInBookings: 0,
+      totalRevenue: 0,
+      revenueByCurrency: {} as Record<string, number>,
+      totalAllDaysPasses: 0,
+      totalAttendees: 0,
+      totalProductsOrdered: 0,
+      totalProductsDelivered: 0,
+      totalProductsPending: 0,
+    };
+    for (const ev of events) {
+      totals.totalBookings += ev.totalBookings;
+      totals.paidBookings += ev.paidBookings;
+      totals.pendingBookings += ev.pendingBookings;
+      totals.checkedInBookings += ev.checkedInBookings;
+      totals.totalRevenue += ev.totalRevenue;
+      totals.revenueByCurrency[ev.currency] =
+        (totals.revenueByCurrency[ev.currency] ?? 0) + ev.totalRevenue;
+      totals.totalAllDaysPasses += ev.allDaysPasses;
+      totals.totalAttendees += ev.totalAttendees;
+      for (const p of ev.products) {
+        totals.totalProductsOrdered += p.orderedQty;
+        totals.totalProductsDelivered += p.deliveredQty;
+        totals.totalProductsPending += p.pendingDeliveryQty;
+      }
+    }
+    totals.totalRevenue = Math.round(totals.totalRevenue * 100) / 100;
+    for (const currency of Object.keys(totals.revenueByCurrency)) {
+      totals.revenueByCurrency[currency] =
+        Math.round(totals.revenueByCurrency[currency] * 100) / 100;
+    }
+
+    const dailyRows = (await this.bookingRepo.query(
+      `SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
+       FROM bookings
+       WHERE "createdAt" >= NOW() - INTERVAL '14 days'
+       GROUP BY 1
+       ORDER BY 1`,
+    )) as Array<{ day: string; count: number }>;
+    const dailyByDay = new Map(dailyRows.map((r) => [r.day, Number(r.count)]));
+    const dailyBookings: DashboardOverview['dailyBookings'] = [];
+    for (let offset = 13; offset >= 0; offset -= 1) {
+      const d = new Date(Date.now() - offset * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      dailyBookings.push({ date: key, count: dailyByDay.get(key) ?? 0 });
+    }
+
+    return {
+      totals,
+      events,
+      dailyBookings,
+      generatedAt: new Date().toISOString(),
+    };
   }
 
   /**

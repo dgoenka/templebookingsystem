@@ -1,6 +1,7 @@
 import type {
   BookingRecord,
   CreateStaffUserPayload,
+  DashboardOverview,
   FestivalPricingConfig,
   LoginPayload,
   LoginResponse,
@@ -324,6 +325,10 @@ export const staffApi = {
 
   getVolunteerStats(): Promise<VolunteerDashboardStats> {
     return request<VolunteerDashboardStats>('/volunteers/stats');
+  },
+
+  getDashboardOverview(): Promise<DashboardOverview> {
+    return request<DashboardOverview>('/volunteers/stats/overview');
   },
 
   setCheckIn(

@@ -121,7 +121,7 @@ const LINE_ITEM_LABELS: Record<string, string> = {
   day_pass_adult: 'Day Pass (Adult)',
   day_pass_child: 'Day Pass (Child)',
   day_pass_infant: 'Day Entry (Under 5 Free)',
-  dandiya_sticks: 'Dandiya Pairs',
+  dandiya_sticks: 'Add-on',
 };
 
 /**

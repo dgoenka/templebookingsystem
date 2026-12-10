@@ -289,6 +289,60 @@ export interface VolunteerDashboardStats {
   totalAllDaysPasses: number;
 }
 
+/** Per-product sales/delivery aggregate within one event. */
+export interface EventProductStats {
+  productId: string;
+  /** Current catalogue name (product may have been renamed since sale). */
+  name: string;
+  price: number;
+  orderedQty: number;
+  deliveredQty: number;
+  pendingDeliveryQty: number;
+}
+
+/** Booking/revenue/check-in aggregate for a single event. */
+export interface EventDashboardStats {
+  eventId: string | null;
+  festivalName: string;
+  slug?: string;
+  isPublished: boolean;
+  currency: string;
+  totalBookings: number;
+  paidBookings: number;
+  pendingBookings: number;
+  checkedInBookings: number;
+  /** Checked-in as % of paid bookings (0–100, one decimal). */
+  checkInRate: number;
+  totalRevenue: number;
+  allDaysPasses: number;
+  /** Estimated headcount: all-days attendees + per-day attendees. */
+  totalAttendees: number;
+  products: EventProductStats[];
+}
+
+/** Multi-event operations overview for the staff dashboard. */
+export interface DashboardOverview {
+  totals: {
+    totalBookings: number;
+    paidBookings: number;
+    pendingBookings: number;
+    checkedInBookings: number;
+    /** Sum across events (meaningful only within one currency). */
+    totalRevenue: number;
+    /** Revenue grouped by event currency — the trustworthy breakdown. */
+    revenueByCurrency: Record<string, number>;
+    totalAllDaysPasses: number;
+    totalAttendees: number;
+    totalProductsOrdered: number;
+    totalProductsDelivered: number;
+    totalProductsPending: number;
+  };
+  events: EventDashboardStats[];
+  /** Global bookings per day for the last 14 days (zero-filled). */
+  dailyBookings: Array<{ date: string; count: number }>;
+  generatedAt: string;
+}
+
 export type VolunteerSortField =
   | 'createdAt'
   | 'confirmationCode'
