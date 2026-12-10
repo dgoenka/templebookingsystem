@@ -735,21 +735,44 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       : t('booking.selectCounts');
 
   const resumeAlert = resumedNotice ? (
-    <Alert severity="info" sx={{ '& .MuiAlert-message': { width: '100%' } }}>
-      <Stack spacing={1} sx={{ width: '100%' }}>
-        <Typography variant="body2">{t('booking.resumedProgress')}</Typography>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button
-            color="inherit"
-            size="small"
-            variant="outlined"
-            startIcon={<RestartAltIcon />}
-            onClick={handleReset}
-          >
-            {t('booking.startOver')}
-          </Button>
-        </Box>
-      </Stack>
+    <Alert
+      severity="info"
+      sx={{
+        py: 0.75,
+        '& .MuiAlert-message': { width: '100%', py: 0.5 },
+      }}
+    >
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1.5,
+          width: '100%',
+        }}
+      >
+        <Typography variant="body2" sx={{ minWidth: 0, flex: 1 }}>
+          {t('booking.resumedProgress')}
+        </Typography>
+        <Button
+          color="inherit"
+          size="small"
+          variant="outlined"
+          startIcon={<RestartAltIcon sx={{ fontSize: 16 }} />}
+          onClick={handleReset}
+          sx={{
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
+            px: { xs: 1.25, sm: 1.5 },
+            py: 0.5,
+            minHeight: 34,
+            fontSize: '0.8rem',
+            lineHeight: 1.2,
+          }}
+        >
+          {t('booking.startOver')}
+        </Button>
+      </Box>
     </Alert>
   ) : null;
 
