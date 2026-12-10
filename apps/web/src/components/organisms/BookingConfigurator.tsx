@@ -735,18 +735,20 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       : t('booking.selectCounts');
 
   const resumeAlert = resumedNotice ? (
-    <Alert severity="info">
-      <Stack spacing={1} alignItems="flex-start">
+    <Alert severity="info" sx={{ '& .MuiAlert-message': { width: '100%' } }}>
+      <Stack spacing={1} sx={{ width: '100%' }}>
         <Typography variant="body2">{t('booking.resumedProgress')}</Typography>
-        <Button
-          color="inherit"
-          size="small"
-          variant="outlined"
-          startIcon={<RestartAltIcon />}
-          onClick={handleReset}
-        >
-          {t('booking.startOver')}
-        </Button>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button
+            color="inherit"
+            size="small"
+            variant="outlined"
+            startIcon={<RestartAltIcon />}
+            onClick={handleReset}
+          >
+            {t('booking.startOver')}
+          </Button>
+        </Box>
       </Stack>
     </Alert>
   ) : null;
