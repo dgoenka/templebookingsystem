@@ -215,6 +215,32 @@ export function ConfirmationReceipt({
           >
             {t('confirmation.downloadReceipt')}
           </Button>
+          {showApple && (
+            <Button
+              variant="outlined"
+              startIcon={<AppleIcon />}
+              onClick={handleAppleWallet}
+              disabled={walletBusy !== null}
+              sx={{ width: { xs: '100%', sm: 'auto' } }}
+            >
+              {walletBusy === 'apple'
+                ? t('confirmation.walletPreparing')
+                : t('confirmation.addAppleWallet')}
+            </Button>
+          )}
+          {showGoogle && (
+            <Button
+              variant="outlined"
+              startIcon={<AccountBalanceWalletIcon />}
+              onClick={handleGoogleWallet}
+              disabled={walletBusy !== null}
+              sx={{ width: { xs: '100%', sm: 'auto' } }}
+            >
+              {walletBusy === 'google'
+                ? t('confirmation.walletPreparing')
+                : t('confirmation.addGoogleWallet')}
+            </Button>
+          )}
           <Button
             variant="outlined"
             startIcon={<PrintIcon />}

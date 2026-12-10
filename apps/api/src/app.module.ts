@@ -66,9 +66,13 @@ export class HealthController {
           database: config.get<string>('POSTGRES_DB', 'garba_booking'),
           entities: [FestivalConfigEntity, BookingEntity, StaffUserEntity],
           // Schema auto-sync is a development convenience only; production
-          // must use reviewed migrations (none shipped yet — sync disabled
-          // there deliberately so deploys can't silently alter schema).
-          synchronize: !isProduction(),
+          // must use reviewed migrations (see production-schema.sql). For a
+          // FRESH production database, first boot can set DB_SYNCHRONIZE=true
+          // once to create the schema, then remove it.
+          synchronize:
+            config.get<string>('DB_SYNCHRONIZE') === 'true'
+              ? true
+              : !isProduction(),
           extra: {
             max: Number(config.get<string>('DB_POOL_MAX', '10')) || 10,
             idleTimeoutMillis: 30_000,

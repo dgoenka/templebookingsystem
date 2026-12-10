@@ -18,6 +18,7 @@ import { Link as RouterLink, useParams } from 'react-router-dom';
 import { BookingConfigurator } from '../components/organisms/BookingConfigurator';
 import { ConfirmationReceipt } from '../components/organisms/ConfirmationReceipt';
 import { apiClient } from '../services/api';
+import { clearLastBooking, loadLastBooking, saveLastBooking } from '../utils/lastBooking';
 
 /**
  * Dedicated ticket booking wizard page (`/book` or `/book/:slug`).
@@ -29,6 +30,23 @@ export function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
+  // Most recent confirmed pass persisted in the browser: returning to the
+  // booking page (or refreshing) still shows it, with Start Over clearing it.
+  const [savedBooking, setSavedBooking] = useState(() => loadLastBooking());
+
+  const handleBookingConfirmed = (booking: BookingRecord) => {
+    setConfirmedBooking(booking);
+    if (config) {
+      saveLastBooking(booking, config);
+      setSavedBooking(loadLastBooking());
+    }
+  };
+
+  const handleBookAnother = () => {
+    setConfirmedBooking(null);
+    setSavedBooking(null);
+    clearLastBooking();
+  };
 
   useEffect(() => {
     let active = true;
@@ -77,6 +95,13 @@ export function BookingPage() {
     return <Alert severity="error">{error ?? t('booking.configUnavailable')}</Alert>;
   }
 
+  const savedMatchesPage =
+    savedBooking !== null &&
+    (!slug || savedBooking.config.slug === slug || savedBooking.config.id === localizedConfig.id);
+  const savedLocalizedConfig = savedBooking
+    ? resolveLocalizedEventConfig(savedBooking.config, i18n.language)
+    : null;
+
   return (
     <Stack spacing={3}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
@@ -103,13 +128,19 @@ export function BookingPage() {
         <ConfirmationReceipt
           booking={confirmedBooking}
           config={localizedConfig}
-          onBookAnother={() => setConfirmedBooking(null)}
+          onBookAnother={handleBookAnother}
+        />
+      ) : savedMatchesPage && savedLocalizedConfig ? (
+        <ConfirmationReceipt
+          booking={savedBooking.booking}
+          config={savedLocalizedConfig}
+          onBookAnother={handleBookAnother}
         />
       ) : (
         <BookingConfigurator
           key={localizedConfig.id}
           config={localizedConfig}
-          onBookingConfirmed={setConfirmedBooking}
+          onBookingConfirmed={handleBookingConfirmed}
         />
       )}
     </Stack>
