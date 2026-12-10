@@ -959,7 +959,7 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
                         onChange={(e) => updateDay(idx, { date: e.target.value })}
                       />
                     </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
+                    <Grid size={{ xs: 10, sm: 8 }}>
                       <TextField
                         fullWidth
                         size="small"
@@ -984,18 +984,7 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
                         }}
                       />
                     </Grid>
-                    <Grid size={{ xs: 8, sm: 2 }}>
-                      <FormControlLabel
-                        control={
-                          <Checkbox
-                            checked={day.isActive}
-                            onChange={(e) => updateDay(idx, { isActive: e.target.checked })}
-                          />
-                        }
-                        label="Active"
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 4, sm: 1 }}>
+                    <Grid size={{ xs: 2, sm: 1 }} sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                       <IconButton
                         color="error"
                         onClick={() => removeDay(idx)}

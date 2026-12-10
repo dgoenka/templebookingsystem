@@ -488,7 +488,11 @@ export function VolunteerDoorBoard({
                         },
                       })}
                     >
-                      <Stack spacing={1} alignItems={{ xs: 'stretch', md: 'flex-end' }}>
+                      <Stack
+                        spacing={1}
+                        alignItems="stretch"
+                        sx={{ width: { xs: '100%', md: 240 }, ml: { md: 'auto' } }}
+                      >
                         {booking.status !== 'PAID' && (
                           <Button
                             size="small"
@@ -500,7 +504,7 @@ export function VolunteerDoorBoard({
                               setSelectedPaymentMode('CASH');
                               setPayTarget(booking);
                             }}
-                            sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
+                            sx={{ width: '100%', whiteSpace: 'nowrap' }}
                           >
                             Pay
                           </Button>
@@ -567,7 +571,7 @@ export function VolunteerDoorBoard({
                                     targetDay?.id,
                                   )
                                 }
-                                sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
+                                sx={{ width: '100%', whiteSpace: 'nowrap' }}
                               >
                                 {!targetDay
                                   ? 'Check-in closed'
@@ -595,7 +599,7 @@ export function VolunteerDoorBoard({
                                       startIcon={<CheckCircleIcon />}
                                       tabIndex={-1}
                                       sx={{
-                                        width: { xs: '100%', md: 'auto' },
+                                        width: '100%',
                                         whiteSpace: 'nowrap',
                                         pointerEvents: 'none',
                                       }}
@@ -622,7 +626,7 @@ export function VolunteerDoorBoard({
                                       });
                                       setDeliveryQty(Math.max(1, qty - deliveredQty));
                                     }}
-                                    sx={{ width: { xs: '100%', md: 'auto' }, whiteSpace: 'nowrap' }}
+                                    sx={{ width: '100%', whiteSpace: 'nowrap' }}
                                   >
                                     {deliveredQty > 0
                                       ? `Deliver ${prod.name} (${deliveredQty}/${qty})`
