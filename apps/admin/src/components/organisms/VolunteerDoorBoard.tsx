@@ -480,9 +480,11 @@ export function VolunteerDoorBoard({
                       align="right"
                       sx={(theme) => ({
                         whiteSpace: 'nowrap',
+                        minWidth: 310,
                         [theme.breakpoints.down('md')]: {
                           display: 'block',
                           textAlign: 'left',
+                          minWidth: 0,
                           p: 0,
                           borderBottom: 'none',
                         },
@@ -491,7 +493,7 @@ export function VolunteerDoorBoard({
                       <Stack
                         spacing={1}
                         alignItems="stretch"
-                        sx={{ width: { xs: '100%', md: 240 }, ml: { md: 'auto' } }}
+                        sx={{ width: { xs: '100%', md: 295 }, ml: { md: 'auto' } }}
                       >
                         {booking.status !== 'PAID' && (
                           <Button
