@@ -106,19 +106,25 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const initialProgress = useMemo(() => loadBookingProgress(config.id), [config.id]);
 
   const allDaysEnabled = config.allDaysEnabled !== false;
-  const [selection, setSelection] = useState<BookingSelectionInput>(() =>
-    initialProgress
-      ? {
-          ...initialProgress.selection,
-          ...(allDaysEnabled
-            ? {}
-            : { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0 }),
-          daySelections: initialProgress.selection.daySelections.filter((d) =>
-            activeDayIdSet.has(d.dayId),
-          ),
-        }
-      : EMPTY_SELECTION,
-  );
+  const [selection, setSelection] = useState<BookingSelectionInput>(() => {
+    if (!initialProgress) return EMPTY_SELECTION;
+    // Drop restored product entries that no longer exist on this event
+    // (e.g. renamed product IDs) or carry a zero quantity, so a resumed
+    // draft can never submit phantom add-ons.
+    const knownProductIds = new Set(getEventProducts(config).map((p) => p.id));
+    return {
+      ...initialProgress.selection,
+      ...(allDaysEnabled
+        ? {}
+        : { allDaysAdults: 0, allDaysChildren: 0, allDaysInfants: 0 }),
+      daySelections: initialProgress.selection.daySelections.filter((d) =>
+        activeDayIdSet.has(d.dayId),
+      ),
+      productSelections: (initialProgress.selection.productSelections ?? []).filter(
+        (p) => knownProductIds.has(p.productId) && p.quantity > 0,
+      ),
+    };
+  });
   const [passMode, setPassMode] = useState<'ALL_DAYS' | 'SPECIFIC_DAYS'>(() =>
     !allDaysEnabled ? 'SPECIFIC_DAYS' : (initialProgress?.passMode ?? 'ALL_DAYS'),
   );
@@ -311,7 +317,12 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
             ? (i18n.language as SupportedLocale)
             : undefined,
         },
-        selection,
+        selection: {
+          ...selection,
+          // Never submit zero-quantity or unknown product entries: they mean
+          // "not selected" and must not trip server-side add-on validation.
+          productSelections: (selection.productSelections ?? []).filter((p) => p.quantity > 0),
+        },
         paymentMethod,
         notes: notes.trim() || undefined,
       };
@@ -762,38 +773,33 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   const step3PaymentContent = (
     <Stack spacing={2.5}>
       {payerCard}
-      <Card variant="outlined">
-        <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-          <PriceBreakdownList pricing={pricing} config={config} />
 
-          {errorMessages.length > 0 && (
-            <Alert severity="error" sx={{ mt: 2 }}>
-              <Stack spacing={0.5}>
-                {errorMessages.map((msg, idx) => (
-                  <Typography key={idx} variant="body2">
-                    {msg}
-                  </Typography>
-                ))}
-              </Stack>
-            </Alert>
-          )}
+      {errorMessages.length > 0 && (
+        <Alert severity="error">
+          <Stack spacing={0.5}>
+            {errorMessages.map((msg, idx) => (
+              <Typography key={idx} variant="body2">
+                {msg}
+              </Typography>
+            ))}
+          </Stack>
+        </Alert>
+      )}
 
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={submitting}
-            sx={{ mt: 2.5, py: 1.5, fontSize: '1rem' }}
-          >
-            {submitting
-              ? t('booking.processing')
-              : t('booking.proceedToPay', {
-                  total: formatCurrency(pricing.totalAmount, pricing.currency),
-                })}
-          </Button>
-        </CardContent>
-      </Card>
+      <Button
+        type="submit"
+        variant="contained"
+        size="large"
+        fullWidth
+        disabled={submitting}
+        sx={{ py: 1.5, fontSize: '1rem' }}
+      >
+        {submitting
+          ? t('booking.processing')
+          : t('booking.proceedToPay', {
+              total: formatCurrency(pricing.totalAmount, pricing.currency),
+            })}
+      </Button>
     </Stack>
   );
 

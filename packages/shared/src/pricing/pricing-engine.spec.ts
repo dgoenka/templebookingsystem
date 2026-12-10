@@ -238,6 +238,23 @@ describe('validateBookingPayload hardening', () => {
     assert.equal(issues.length, 0);
   });
 
+  it('ignores zero-quantity product entries (stale or unknown IDs included)', () => {
+    const issues = validateBookingPayload(
+      {
+        ...basePayload,
+        selection: {
+          ...basePayload.selection,
+          productSelections: [
+            { productId: 'product-dandiya', quantity: 0 },
+            { productId: 'product-primary', quantity: 0 },
+          ],
+        },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.equal(issues.length, 0);
+  });
+
   it('evaluates accompaniment on merged duplicate day entries', () => {
     const issues = validateBookingPayload(
       {

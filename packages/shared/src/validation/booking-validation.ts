@@ -220,8 +220,12 @@ export function validateBookingSelection(
     }
   }
 
-  // Product selections: known IDs only, no duplicates.
-  const productSelections = selection.productSelections ?? [];
+  // Product selections: known IDs only, no duplicates. Zero-quantity
+  // entries mean "not selected" (steppers and restored drafts routinely
+  // carry them) and are ignored entirely — including stale IDs.
+  const productSelections = (selection.productSelections ?? []).filter(
+    (p) => p && countOrZero(p.quantity) > 0,
+  );
   if (productSelections.length > 0) {
     const products = getEventProducts(config);
     const knownIds = new Set(products.map((p) => p.id));
