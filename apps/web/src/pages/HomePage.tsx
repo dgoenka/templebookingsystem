@@ -24,6 +24,8 @@ import {
   useTheme,
 } from '@mui/material';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
@@ -121,13 +123,16 @@ export function HomePage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [readMoreEvent, setReadMoreEvent] = useState<FestivalPricingConfig | null>(null);
   const [readMoreOpen, setReadMoreOpen] = useState(false);
+  const [gallerySlide, setGallerySlide] = useState(0);
   const [drawerDragY, setDrawerDragY] = useState(0);
   const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
   const dragStartYRef = useRef<number | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
 
   const openReadMore = (ev: FestivalPricingConfig) => {
     setDrawerDragY(0);
     setIsDraggingDrawer(false);
+    setGallerySlide(0);
     setReadMoreEvent(ev);
     setReadMoreOpen(true);
   };
@@ -637,10 +642,10 @@ export function HomePage() {
         ) : null;
 
         const modalGallery = readMoreEvent
-          ? (readMoreEvent.galleryImageUrls ?? []).filter(
-              (url) => url && url !== readMoreEvent.heroImageUrl,
-            )
+          ? Array.from(new Set((readMoreEvent.galleryImageUrls ?? []).filter(Boolean)))
           : [];
+        const safeSlideIndex =
+          modalGallery.length > 0 ? Math.min(gallerySlide, modalGallery.length - 1) : 0;
 
         const bodyContent = readMoreEvent ? (
           <Stack spacing={2}>
@@ -652,25 +657,130 @@ export function HomePage() {
               />
             </Stack>
             {modalGallery.length > 0 && (
-              <Stack spacing={1.5} alignItems="center">
-                {modalGallery.map((imgUrl, gIdx) => (
+              <Box sx={{ width: '100%', maxWidth: 440, mx: 'auto' }}>
+                <Box
+                  onTouchStart={(e) => {
+                    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+                  }}
+                  onTouchEnd={(e) => {
+                    if (touchStartXRef.current === null || modalGallery.length <= 1) return;
+                    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+                    const diff = touchStartXRef.current - endX;
+                    touchStartXRef.current = null;
+                    if (Math.abs(diff) > 35) {
+                      setGallerySlide((prev) =>
+                        diff > 0
+                          ? (prev + 1) % modalGallery.length
+                          : (prev - 1 + modalGallery.length) % modalGallery.length,
+                      );
+                    }
+                  }}
+                  sx={{
+                    position: 'relative',
+                    width: '100%',
+                    height: { xs: 200, sm: 240 },
+                    borderRadius: 1.5,
+                    overflow: 'hidden',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
                   <Box
-                    key={`${imgUrl}-${gIdx}`}
                     component="img"
-                    src={imgUrl}
-                    alt={`${readMoreEvent.festivalName} highlight ${gIdx + 1}`}
+                    src={modalGallery[safeSlideIndex]}
+                    alt={`${readMoreEvent.festivalName} highlight ${safeSlideIndex + 1}`}
                     sx={{
                       width: '100%',
-                      maxWidth: 380,
-                      height: 200,
+                      height: '100%',
                       objectFit: 'cover',
-                      borderRadius: 1.5,
                       display: 'block',
-                      mx: 'auto',
                     }}
                   />
-                ))}
-              </Stack>
+                  {modalGallery.length > 1 && (
+                    <>
+                      <IconButton
+                        size="small"
+                        aria-label="Previous image"
+                        onClick={() =>
+                          setGallerySlide(
+                            (prev) => (prev - 1 + modalGallery.length) % modalGallery.length,
+                          )
+                        }
+                        sx={{
+                          position: 'absolute',
+                          left: 8,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          bgcolor: 'rgba(0, 0, 0, 0.5)',
+                          color: '#FFFFFF',
+                          '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.72)' },
+                        }}
+                      >
+                        <ChevronLeftIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label="Next image"
+                        onClick={() =>
+                          setGallerySlide((prev) => (prev + 1) % modalGallery.length)
+                        }
+                        sx={{
+                          position: 'absolute',
+                          right: 8,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          bgcolor: 'rgba(0, 0, 0, 0.5)',
+                          color: '#FFFFFF',
+                          '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.72)' },
+                        }}
+                      >
+                        <ChevronRightIcon fontSize="small" />
+                      </IconButton>
+                      <Chip
+                        size="small"
+                        label={`${safeSlideIndex + 1} / ${modalGallery.length}`}
+                        sx={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 8,
+                          height: 22,
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          bgcolor: 'rgba(0, 0, 0, 0.55)',
+                          color: '#FFFFFF',
+                        }}
+                      />
+                    </>
+                  )}
+                </Box>
+                {modalGallery.length > 1 && (
+                  <Stack direction="row" spacing={0.75} justifyContent="center" sx={{ mt: 1 }}>
+                    {modalGallery.map((_, idx) => (
+                      <Box
+                        key={idx}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`View image ${idx + 1}`}
+                        onClick={() => setGallerySlide(idx)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setGallerySlide(idx);
+                          }
+                        }}
+                        sx={{
+                          width: idx === safeSlideIndex ? 18 : 8,
+                          height: 8,
+                          borderRadius: 4,
+                          cursor: 'pointer',
+                          transition: 'width 180ms ease, background-color 180ms ease',
+                          bgcolor: idx === safeSlideIndex ? 'primary.main' : 'action.disabled',
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                )}
+              </Box>
             )}
             {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (
               <Typography key={idx} variant="body1" color="text.secondary" lineHeight={1.7}>
