@@ -23,10 +23,12 @@ export function resolveLocalizedEventConfig(
   const fallbackContent: LocalizedEventContent | undefined =
     targetLoc !== defaultLoc ? config.translations?.[defaultLoc] : undefined;
 
-  const pick = (a?: string, b?: string, c?: string): string => {
-    if (a && a.trim()) return a;
-    if (b && b.trim()) return b;
-    return c ?? '';
+  const pick = (a?: unknown, b?: unknown, c?: unknown): string => {
+    // Stored CMS jsonb can hold non-strings on legacy rows; never call
+    // string methods on untrusted shapes.
+    if (typeof a === 'string' && a.trim()) return a;
+    if (typeof b === 'string' && b.trim()) return b;
+    return typeof c === 'string' ? c : '';
   };
 
   return {
@@ -39,7 +41,7 @@ export function resolveLocalizedEventConfig(
       config.shortTagline,
     ),
     description: pick(targetContent?.description, fallbackContent?.description, config.description),
-    festivalDays: config.festivalDays.map((day) => ({
+    festivalDays: (config.festivalDays ?? []).map((day) => ({
       ...day,
       label: pick(
         targetContent?.dayLabels?.[day.id],
@@ -62,7 +64,7 @@ export function resolveLocalizedEventConfig(
  * Returns the latest opened festival day for gate check-in, if any.
  */
 export function getLatestOpenedDay(days: FestivalDay[]): FestivalDay | undefined {
-  const opened = days.filter((d) => d.isOpenForCheckIn);
+  const opened = (days ?? []).filter((d) => d && d.isOpenForCheckIn);
   if (opened.length === 0) return undefined;
   return [...opened].sort((a, b) => {
     const tA = a.openedAt ? Date.parse(a.openedAt) : 0;
@@ -131,7 +133,7 @@ export function calculateBookingPrice(
   let familyPassesApplied = 0;
   let familyPassSavings = 0;
 
-  const dayMap = new Map(config.festivalDays.map((day) => [day.id, day]));
+  const dayMap = new Map((config.festivalDays ?? []).map((day) => [day.id, day]));
   const allDaysEnabled = config.allDaysEnabled !== false;
 
   const allDaysAdults = allDaysEnabled ? toNonNegativeInt(selection.allDaysAdults) : 0;

@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import type { FestivalPricingConfig } from '@garba/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { AdminConfigForm } from '../components/organisms/AdminConfigForm';
 import { staffApi } from '../services/staffApi';
@@ -98,11 +98,8 @@ export function AdminEventEditPage() {
       try {
         setLoading(true);
         setError(null);
-        const list = await staffApi.listAllEvents();
-        const found = list.find((e) => e.id === id);
-        if (!found) {
-          if (active) setError('Event not found');
-        } else if (active) {
+        const found = await staffApi.getEvent(id);
+        if (active) {
           setConfig(found);
         }
       } catch (err) {
@@ -117,13 +114,24 @@ export function AdminEventEditPage() {
     };
   }, [id, isNew]);
 
+  const savingRef = useRef(false);
+  const createKeyRef = useRef<string | null>(null);
+
   const handleSave = async (updated: Partial<FestivalPricingConfig>) => {
-    if (isNew) {
-      const created = await staffApi.createEvent(updated);
-      navigate(`/config/${created.id}`, { replace: true });
-    } else if (config) {
-      const saved = await staffApi.updateEvent(config.id, updated);
-      setConfig(saved);
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try {
+      if (isNew) {
+        createKeyRef.current ??= crypto.randomUUID();
+        const created = await staffApi.createEvent(updated, createKeyRef.current);
+        createKeyRef.current = null;
+        navigate(`/config/${created.id}`, { replace: true });
+      } else if (config) {
+        const saved = await staffApi.updateEvent(config.id, updated);
+        setConfig(saved);
+      }
+    } finally {
+      savingRef.current = false;
     }
   };
 

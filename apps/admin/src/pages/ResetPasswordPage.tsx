@@ -9,7 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import LockResetIcon from '@mui/icons-material/LockReset';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { staffApi } from '../services/staffApi';
 
@@ -24,22 +24,28 @@ export function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
     if (!token) {
       setError('Missing reset token. Please use the link from your email.');
+      submittingRef.current = false;
       return;
     }
-    if (newPassword.length < 4) {
-      setError('Password must be at least 4 characters.');
+    if (newPassword.length < 12) {
+      setError('Password must be at least 12 characters.');
+      submittingRef.current = false;
       return;
     }
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match.');
+      submittingRef.current = false;
       return;
     }
 
@@ -51,6 +57,7 @@ export function ResetPasswordPage() {
       setError(err instanceof Error ? err.message : 'Unable to update password');
     } finally {
       setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 

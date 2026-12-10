@@ -17,9 +17,10 @@ import {
   Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import type { CreateStaffUserPayload, StaffRole, StaffUserProfile } from '@garba/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { staffApi } from '../services/staffApi';
 
@@ -44,6 +45,7 @@ export function VolunteersPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<CreateStaffUserPayload['role']>('VOLUNTEER');
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const fetchStaff = useCallback(async () => {
     try {
@@ -63,10 +65,18 @@ export function VolunteersPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
     setSuccess(null);
     if (!fullName.trim() || !email.trim()) {
       setError('Full name and email address are required.');
+      submittingRef.current = false;
+      return;
+    }
+    if (password && password.length < 12) {
+      setError('Password must be at least 12 characters (or leave blank to send an invite).');
+      submittingRef.current = false;
       return;
     }
     try {
@@ -74,7 +84,7 @@ export function VolunteersPage() {
       const created = await staffApi.createStaffUser({
         fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
-        password: password.trim() || undefined,
+        password: password || undefined,
         role,
       });
       setSuccess(
@@ -89,6 +99,18 @@ export function VolunteersPage() {
       setError(err instanceof Error ? err.message : 'Failed to add volunteer');
     } finally {
       setSubmitting(false);
+      submittingRef.current = false;
+    }
+  };
+
+  const handleResendInvite = async (member: StaffUserProfile) => {
+    setError(null);
+    setSuccess(null);
+    try {
+      await staffApi.resendStaffInvite(member.id);
+      setSuccess(`Invite re-sent to ${member.email || member.username}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to re-send invite');
     }
   };
 
@@ -205,7 +227,7 @@ export function VolunteersPage() {
               const roleMeta = ROLE_LABELS[member.role] ?? { label: member.role, color: 'default' as const };
               const canRemove =
                 currentUser?.id !== member.id &&
-                (member.role !== 'ADMIN' || currentUser?.role === 'ADMIN');
+                (member.role === 'VOLUNTEER' || currentUser?.role === 'ADMIN');
 
               return (
                 <Card key={member.id} variant="outlined">
@@ -231,6 +253,13 @@ export function VolunteersPage() {
 
                     <Stack direction="row" spacing={1} alignItems="center">
                       <Chip size="small" color={roleMeta.color} label={roleMeta.label} />
+                      <IconButton
+                        size="small"
+                        aria-label={`Resend invite to ${member.username}`}
+                        onClick={() => handleResendInvite(member)}
+                      >
+                        <MailOutlineIcon fontSize="small" />
+                      </IconButton>
                       {canRemove && (
                         <IconButton
                           size="small"

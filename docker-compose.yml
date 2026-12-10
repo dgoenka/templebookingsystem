@@ -5,10 +5,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-garba_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-garba_local_dev_pw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see install.sh)}
       POSTGRES_DB: ${POSTGRES_DB:-garba_booking}
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - garba_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -32,16 +32,26 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-garba_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-garba_local_dev_pw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see install.sh)}
       POSTGRES_DB: ${POSTGRES_DB:-garba_booking}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:8081}
-      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-replace_with_a_long_random_secret_at_least_32_chars}
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-replace_admin_password}
-      SEED_VOLUNTEER_PASSWORD: ${SEED_VOLUNTEER_PASSWORD:-replace_volunteer_password}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?AUTH_JWT_SECRET must be set to a strong random value}
+      SEED_ENABLED: ${SEED_ENABLED:-false}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_VOLUNTEER_PASSWORD: ${SEED_VOLUNTEER_PASSWORD:-}
+      SEED_SENIOR_VOLUNTEER_PASSWORD: ${SEED_SENIOR_VOLUNTEER_PASSWORD:-}
+      WEB_PORTAL_URL: ${WEB_PORTAL_URL:-http://localhost:8080}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3001}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-Temple Events <noreply@templeevents.local}>}
+      ADMIN_PORTAL_URL: ${ADMIN_PORTAL_URL:-http://localhost:8081}
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
       LOCAL_STORAGE_PATH: /app/storage
     ports:
-      - '${API_PORT:-3001}:3001'
+      - '127.0.0.1:${API_PORT:-3001}:3001'
     volumes:
       - garba_storage:/app/storage
 

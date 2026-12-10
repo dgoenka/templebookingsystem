@@ -35,6 +35,7 @@ import {
   calculateBookingPrice,
   getEventProducts,
   hasUnaccompaniedChildren,
+  SUPPORTED_LOCALES,
   validateBookingPayload,
   type BookingRecord,
   type BookingSelectionInput,
@@ -43,9 +44,9 @@ import {
   type PaymentMethod,
   type SupportedLocale,
 } from '@garba/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiClient } from '../../services/api';
+import { ApiError, apiClient } from '../../services/api';
 import {
   clearBookingProgress,
   hasMeaningfulBookingProgress,
@@ -64,6 +65,20 @@ import { QuantityStepper } from '../molecules/QuantityStepper';
 export interface BookingConfiguratorProps {
   config: FestivalPricingConfig;
   onBookingConfirmed: (record: BookingRecord) => void;
+}
+
+/**
+ * Generates a stable idempotency key for one purchase attempt. The same key
+ * is resent on retries so the API returns the original booking instead of
+ * creating a duplicate when a click is repeated or a response is lost.
+ */
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random()
+    .toString(36)
+    .slice(2)}`;
 }
 
 const EMPTY_SELECTION: BookingSelectionInput = {
@@ -127,21 +142,35 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     () => initialProgress?.paymentMethod ?? 'CARD_SIMULATED',
   );
   const [submitting, setSubmitting] = useState(false);
+  // Synchronous in-flight guard: `submitting` state alone cannot stop a
+  // second click/Enter that lands before React re-renders the disabled
+  // button, so the ref is set immediately on submit.
+  const submittingRef = useRef(false);
+  // Resume the purchase-attempt key across reloads: if the first submit
+  // committed server-side but the response was lost, a resubmit after
+  // refresh replays the original booking instead of duplicating it.
+  const idempotencyKeyRef = useRef<string | null>(initialProgress?.idempotencyKey ?? null);
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
 
   useEffect(() => {
-    saveBookingProgress(config.id, {
-      selection,
-      passMode,
-      selectedDayIds,
-      activeStep,
-      fullName,
-      email,
-      phone,
-      age,
-      notes,
-      paymentMethod,
-    });
+    // Debounced: typing fires this per keystroke; storage writes are cheap
+    // but there's no benefit to writing on every single keystroke.
+    const timer = setTimeout(() => {
+      saveBookingProgress(config.id, {
+        selection,
+        passMode,
+        selectedDayIds,
+        activeStep,
+        fullName,
+        email,
+        phone,
+        age,
+        notes,
+        paymentMethod,
+        idempotencyKey: idempotencyKeyRef.current ?? undefined,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
   }, [
     config.id,
     selection,
@@ -181,6 +210,9 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   };
 
   const handleReset = () => {
+    // Next submission is a new purchase intent: mint a fresh idempotency key.
+    submittingRef.current = false;
+    idempotencyKeyRef.current = null;
     clearBookingProgress(config.id);
     setSelection(EMPTY_SELECTION);
     setPassMode(allDaysEnabled ? 'ALL_DAYS' : 'SPECIFIC_DAYS');
@@ -253,39 +285,80 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setErrorMessages([]);
-
-    const payload: CreateBookingPayload = {
-      eventId: config.id,
-      payer: {
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        age: Number(age),
-        preferredLocale: i18n.language as SupportedLocale,
-      },
-      selection,
-      paymentMethod,
-      notes: notes.trim() || undefined,
-    };
-
-    const issues = validateBookingPayload(payload, config);
-    if (issues.length > 0) {
-      setErrorMessages(issues.map((issue) => t(issue.messageKey, issue.params)));
+    // Synchronous re-entry guard (double-click / repeated Enter before the
+    // disabled state re-renders). Reset on the validation-failure return and
+    // in the finally below; the idempotency key makes any retry that still
+    // slips through resolve to the same booking server-side.
+    if (submittingRef.current) {
       return;
     }
+    submittingRef.current = true;
+    setErrorMessages([]);
 
     try {
+      const payload: CreateBookingPayload = {
+        eventId: config.id,
+        payer: {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          age: Number(age),
+          preferredLocale: SUPPORTED_LOCALES.some((l) => l.code === i18n.language)
+            ? (i18n.language as SupportedLocale)
+            : undefined,
+        },
+        selection,
+        paymentMethod,
+        notes: notes.trim() || undefined,
+      };
+
+      const issues = validateBookingPayload(payload, config);
+      if (issues.length > 0) {
+        setErrorMessages(issues.map((issue) => t(issue.messageKey, issue.params)));
+        return;
+      }
+
       setSubmitting(true);
-      const confirmed = await apiClient.createBooking(payload);
+      idempotencyKeyRef.current ??= createIdempotencyKey();
+      // Persist the attempt key BEFORE the request so a lost response +
+      // page refresh still replays this exact purchase on resubmit.
+      saveBookingProgress(config.id, {
+        selection,
+        passMode,
+        selectedDayIds,
+        activeStep,
+        fullName,
+        email,
+        phone,
+        age,
+        notes,
+        paymentMethod,
+        idempotencyKey: idempotencyKeyRef.current,
+      });
+      const confirmed = await apiClient.createBooking(payload, idempotencyKeyRef.current);
+      // Purchase completed: a subsequent booking must use a fresh key.
+      idempotencyKeyRef.current = null;
       clearBookingProgress(config.id);
       onBookingConfirmed(confirmed);
     } catch (error) {
-      setErrorMessages([
-        error instanceof Error ? error.message : t('booking.submitError'),
-      ]);
+      if (error instanceof ApiError && error.issues && error.issues.length > 0) {
+        // Localized, field-level server validation (same messageKeys as local checks).
+        setErrorMessages(
+          error.issues.map((issue) => t(issue.messageKey, issue.params)),
+        );
+      } else {
+        setErrorMessages([
+          error instanceof Error ? error.message : t('booking.submitError'),
+        ]);
+      }
+      if (error instanceof ApiError && error.status === 409) {
+        // Key was bound to a different payload: the next submit is a new
+        // purchase intent and must mint a fresh key.
+        idempotencyKeyRef.current = null;
+      }
     } finally {
       setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 

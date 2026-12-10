@@ -51,11 +51,14 @@ import {
   type VolunteerDashboardStats,
   type VolunteerSortField,
 } from '@garba/shared';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PriceTag } from '../atoms/PriceTag';
 import { StatusChip } from '../atoms/StatusChip';
-import { QrScannerDialog } from '../molecules/QrScannerDialog';
+// Camera/QR decoding is heavy and only needed on gate stations that scan.
+const QrScannerDialog = lazy(() =>
+  import('../molecules/QrScannerDialog').then((m) => ({ default: m.QrScannerDialog })),
+);
 
 type GatePaymentMode = 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED';
 
@@ -87,13 +90,17 @@ export interface VolunteerDoorBoardProps {
   onPageChange?: (page: number) => void;
   onRowsPerPageChange?: (rowsPerPage: number) => void;
   onSortChange?: (field: VolunteerSortField) => void;
-  onToggleCheckIn: (bookingId: string, nextCheckedIn: boolean, dayId?: string) => void;
+  onToggleCheckIn: (
+    bookingId: string,
+    nextCheckedIn: boolean,
+    dayId?: string,
+  ) => void | Promise<boolean>;
   onToggleDistribute?: (
     bookingId: string,
     productId: string,
     deliveredQuantity: number,
-  ) => void | Promise<void>;
-  onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<void>;
+  ) => void | Promise<boolean>;
+  onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<boolean>;
   onFind?: () => void;
 }
 
@@ -174,12 +181,15 @@ export function VolunteerDoorBoard({
     const nextTotalDelivered = deliveryTarget.currentDeliveredQty + toDeliverNow;
     setDelivering(true);
     try {
-      await onToggleDistribute(
+      const ok = await onToggleDistribute(
         deliveryTarget.booking.id,
         deliveryTarget.product.id,
         nextTotalDelivered,
       );
-      setDeliveryTarget(null);
+      //false = API rejected; keep the dialog open so nothing is handed out unrecorded.
+      if (ok !== false) {
+        setDeliveryTarget(null);
+      }
     } finally {
       setDelivering(false);
     }
@@ -189,8 +199,10 @@ export function VolunteerDoorBoard({
     if (!payTarget || !onMarkPaid) return;
     setPaying(true);
     try {
-      await onMarkPaid(payTarget.id, selectedPaymentMode);
-      setPayTarget(null);
+      const ok = await onMarkPaid(payTarget.id, selectedPaymentMode);
+      if (ok !== false) {
+        setPayTarget(null);
+      }
     } finally {
       setPaying(false);
     }
@@ -329,9 +341,9 @@ export function VolunteerDoorBoard({
           {onSortChange && (
             <Box
               sx={{
-                display: { xs: 'flex', md: 'none' },
+                display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
+                justifyContent: { xs: 'space-between', md: 'flex-end' },
                 gap: 1,
                 px: 2,
                 py: 1.25,
@@ -339,7 +351,7 @@ export function VolunteerDoorBoard({
                 borderColor: 'divider',
               }}
             >
-              <FormControl size="small" sx={{ flex: 1 }}>
+              <FormControl size="small" sx={{ flex: { xs: 1, md: '0 0 auto' }, minWidth: { md: 220 } }}>
                 <InputLabel>Sort By</InputLabel>
                 <Select
                   label="Sort By"
@@ -349,7 +361,6 @@ export function VolunteerDoorBoard({
                   <MenuItem value="createdAt">Created Time</MenuItem>
                   <MenuItem value="confirmationCode">Confirmation Code</MenuItem>
                   <MenuItem value="payerName">Payer Name</MenuItem>
-                  <MenuItem value="totalAmount">Total Amount</MenuItem>
                   <MenuItem value="status">Payment Status</MenuItem>
                 </Select>
               </FormControl>
@@ -370,7 +381,12 @@ export function VolunteerDoorBoard({
             sx={{ display: { xs: 'block', md: 'table' }, width: '100%' }}
           >
             <TableHead sx={{ display: { xs: 'none', md: 'table-header-group' } }}>
-              <TableRow sx={{ bgcolor: 'rgba(107, 29, 47, 0.06)' }}>
+              <TableRow
+                sx={{
+                  bgcolor: 'rgba(107, 29, 47, 0.06)',
+                  '& th': { whiteSpace: 'nowrap' },
+                }}
+              >
                 <TableCell sortDirection={sortBy === 'confirmationCode' ? sortOrder : false}>
                   {onSortChange ? (
                     <TableSortLabel
@@ -398,19 +414,7 @@ export function VolunteerDoorBoard({
                   )}
                 </TableCell>
                 <TableCell>Passes &amp; Items</TableCell>
-                <TableCell align="right" sortDirection={sortBy === 'totalAmount' ? sortOrder : false}>
-                  {onSortChange ? (
-                    <TableSortLabel
-                      active={sortBy === 'totalAmount'}
-                      direction={sortBy === 'totalAmount' ? sortOrder : 'desc'}
-                      onClick={() => onSortChange('totalAmount')}
-                    >
-                      Total
-                    </TableSortLabel>
-                  ) : (
-                    'Total'
-                  )}
-                </TableCell>
+                <TableCell align="right">Total</TableCell>
                 <TableCell align="right">Door Action</TableCell>
               </TableRow>
             </TableHead>
@@ -764,14 +768,18 @@ export function VolunteerDoorBoard({
         </Card>
       )}
 
-      <QrScannerDialog
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onScan={(code) => {
-          onSearchChange(code);
-          setScannerOpen(false);
-        }}
-      />
+            {scannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerDialog
+                  open={scannerOpen}
+                  onClose={() => setScannerOpen(false)}
+                  onScan={(code) => {
+                    onSearchChange(code);
+                    setScannerOpen(false);
+                  }}
+                />
+        </Suspense>
+      )}
 
       <Dialog
         open={Boolean(payTarget)}

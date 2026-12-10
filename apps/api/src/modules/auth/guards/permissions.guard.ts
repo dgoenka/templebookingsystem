@@ -23,8 +23,10 @@ export class PermissionsGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
+    // Fail closed: a handler behind this guard must declare its permissions.
+    // (Routes that only need authentication use JwtAuthGuard alone, e.g. /me.)
     if (!required || required.length === 0) {
-      return true;
+      throw new ForbiddenException('Endpoint has no declared permissions');
     }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -34,7 +36,7 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Missing authenticated staff context');
     }
 
-    const missing = required.filter((perm) => !user.permissions.includes(perm));
+    const missing = required.filter((perm) => !(user.permissions ?? []).includes(perm));
     if (missing.length > 0) {
       throw new ForbiddenException(
         `Insufficient permissions. Required: ${missing.join(', ')}`,

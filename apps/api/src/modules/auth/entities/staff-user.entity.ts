@@ -24,8 +24,13 @@ export class StaffUserEntity {
   @Column({ type: 'varchar', length: 255 })
   passwordHash: string;
 
+  @Index({ unique: true })
   @Column({ type: 'varchar', length: 128, nullable: true })
   resetTokenHash?: string | null;
+
+  /** Last password change; tokens issued before this instant are revoked. */
+  @Column({ type: 'timestamptz', nullable: true })
+  passwordChangedAt?: Date | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   resetTokenExpiresAt?: Date | null;

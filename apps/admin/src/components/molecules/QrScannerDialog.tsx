@@ -23,6 +23,10 @@ export interface QrScannerDialogProps {
  * Dialog that opens the device camera and scans booking QR codes using jsQR.
  */
 export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps) {
+  // Latest-callback ref: parent inline arrows change identity every render,
+  // which must not tear down/reacquire the camera mid-scan.
+  const onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -63,7 +67,7 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
             });
             if (decoded?.data?.trim()) {
               stopStream();
-              onScan(decoded.data.trim());
+              onScanRef.current(decoded.data.trim());
               return;
             }
           }
@@ -93,9 +97,14 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
         if (video) {
           video.srcObject = stream;
           await video.play();
+          if (cancelled) {
+            stopStream();
+            return;
+          }
           rafId = requestAnimationFrame(scanFrame);
         }
       } catch (err) {
+        if (cancelled) return;
         setCameraError(
           err instanceof Error
             ? err.message
@@ -108,7 +117,7 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
       cancelled = true;
       stopStream();
     };
-  }, [open, onScan]);
+  }, [open]);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>

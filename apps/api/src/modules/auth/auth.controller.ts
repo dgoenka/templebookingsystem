@@ -1,12 +1,25 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiProperty,
+  ApiPropertyOptional,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { RateLimit } from '../../common/rate-limit.decorator';
 import type {
   CreateStaffUserPayload,
   ForgotPasswordPayload,
@@ -24,23 +37,34 @@ import { PermissionsGuard } from './guards/permissions.guard';
  */
 export class CreateStaffUserDto implements CreateStaffUserPayload {
   @ApiProperty({ example: 'seva@templeevents.local' })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
+  @MaxLength(160)
   email: string;
 
   @ApiProperty({ required: false, example: 'seva@templeevents.local' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsString()
+  @MaxLength(160)
   username?: string;
 
   @ApiProperty({ example: 'Seva Volunteer' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(2)
+  @MaxLength(120)
   fullName: string;
 
   @ApiProperty({ required: false, example: '********' })
   @IsOptional()
   @IsString()
-  @MinLength(4)
+  @MinLength(12)
+  @MaxLength(128)
   password?: string;
 
   @ApiProperty({ enum: ['VOLUNTEER', 'SENIOR_VOLUNTEER'] })
@@ -53,13 +77,19 @@ export class CreateStaffUserDto implements CreateStaffUserPayload {
  */
 export class LoginDto {
   @ApiProperty({ example: 'admin@templeevents.local' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(2)
+  @MaxLength(160)
   username: string;
 
+  // Login attempts are not length-gated beyond a sanity floor so accounts
+  // created under older policies can still sign in; strength is enforced at
+  // creation/reset time. Passwords are never trimmed.
   @ApiProperty({ example: '********' })
   @IsString()
-  @MinLength(4)
+  @MinLength(1)
+  @MaxLength(128)
   password: string;
 }
 
@@ -68,7 +98,11 @@ export class LoginDto {
  */
 export class ForgotPasswordDto implements ForgotPasswordPayload {
   @ApiProperty({ example: 'admin@templeevents.local' })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
+  @MaxLength(160)
   email: string;
 }
 
@@ -83,7 +117,8 @@ export class ResetPasswordDto implements ResetPasswordPayload {
 
   @ApiProperty({ example: 'newStrongPassword' })
   @IsString()
-  @MinLength(4)
+  @MinLength(12)
+  @MaxLength(128)
   newPassword: string;
 }
 
@@ -99,6 +134,7 @@ export class AuthController {
    * Authenticates a staff member (Admin or Volunteer) and returns a signed JWT.
    */
   @Post('login')
+  @RateLimit({ limit: 10, windowMs: 60_000, accountKey: true })
   @ApiOperation({ summary: 'Staff login (Admin / Volunteer)' })
   @ApiResponse({ status: 201, description: 'Returns JWT accessToken and staff permissions.' })
   @ApiResponse({ status: 401, description: 'Invalid credentials.' })
@@ -110,6 +146,7 @@ export class AuthController {
    * Sends a password recovery email if an active staff account matches.
    */
   @Post('forgot-password')
+  @RateLimit({ limit: 5, windowMs: 60_000, accountKey: true })
   @ApiOperation({ summary: 'Send password recovery email' })
   async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ ok: true; message: string }> {
     return this.authService.requestPasswordReset(dto.email);
@@ -119,6 +156,7 @@ export class AuthController {
    * Completes password reset or invite account activation using a token.
    */
   @Post('reset-password')
+  @RateLimit({ limit: 10, windowMs: 60_000 })
   @ApiOperation({ summary: 'Reset password using invite or recovery token' })
   async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ ok: true; message: string }> {
     return this.authService.resetPassword(dto.token, dto.newPassword);
@@ -174,8 +212,25 @@ export class AuthController {
   @ApiOperation({ summary: 'Remove a Volunteer or Senior Volunteer (requires staff:manage)' })
   async removeStaff(
     @Req() req: AuthenticatedRequest,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ removed: true }> {
     return this.authService.removeStaffUser(req.user!, id);
+  }
+
+  /**
+   * Re-sends the invite email with a fresh token (requires staff:manage).
+   */
+  @Post('staff/:id/resend-invite')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('staff:manage')
+  @RateLimit({ limit: 10, windowMs: 60_000 })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Resend a staff invite email (requires staff:manage)' })
+  @ApiResponse({ status: 201, description: 'Invite email re-sent.' })
+  async resendInvite(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ resent: true }> {
+    return this.authService.resendInvite(req.user!, id);
   }
 }

@@ -25,6 +25,12 @@ export interface QrScannerDialogProps {
  */
 export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps) {
   const { t } = useTranslation();
+  // Latest-callback refs: inline parent arrows / i18n identity changes must
+  // not tear down and reacquire the camera while scanning.
+  const onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
+  const tRef = useRef(t);
+  tRef.current = t;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -65,7 +71,7 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
             });
             if (decoded?.data?.trim()) {
               stopStream();
-              onScan(decoded.data.trim());
+              onScanRef.current(decoded.data.trim());
               return;
             }
           }
@@ -77,7 +83,7 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
     (async () => {
       setCameraError(null);
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError(t('home.cameraUnavailable'));
+        setCameraError(tRef.current('home.cameraUnavailable'));
         return;
       }
       try {
@@ -93,10 +99,15 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
         if (video) {
           video.srcObject = stream;
           await video.play();
+          if (cancelled) {
+            stopStream();
+            return;
+          }
           rafId = requestAnimationFrame(scanFrame);
         }
       } catch (err) {
-        setCameraError(err instanceof Error ? err.message : t('home.cameraDenied'));
+        if (cancelled) return;
+        setCameraError(err instanceof Error ? err.message : tRef.current('home.cameraDenied'));
       }
     })();
 
@@ -104,7 +115,7 @@ export function QrScannerDialog({ open, onClose, onScan }: QrScannerDialogProps)
       cancelled = true;
       stopStream();
     };
-  }, [open, onScan, t]);
+  }, [open]);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>

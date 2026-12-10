@@ -15,7 +15,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditIcon from '@mui/icons-material/Edit';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import { getEventProducts, getLatestOpenedDay, type FestivalPricingConfig } from '@garba/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { staffApi } from '../services/staffApi';
 
@@ -31,6 +31,8 @@ export function AdminConfigPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const duplicateKeysRef = useRef(new Map<string, string>());
 
   const loadEvents = useCallback(async () => {
     try {
@@ -49,22 +51,29 @@ export function AdminConfigPage() {
   }, [loadEvents]);
 
   const handleDuplicate = async (ev: FestivalPricingConfig) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     try {
       setBusyId(ev.id);
       setError(null);
       setNotice(null);
-      const created = await staffApi.duplicateEvent(ev.id);
+      const key = duplicateKeysRef.current.get(ev.id) ?? crypto.randomUUID();
+      duplicateKeysRef.current.set(ev.id, key);
+      const created = await staffApi.duplicateEvent(ev.id, key);
+      duplicateKeysRef.current.delete(ev.id);
       setNotice(`Duplicated "${ev.festivalName}" as "${created.festivalName}" (Draft).`);
       await loadEvents();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to duplicate event');
     } finally {
       setBusyId(null);
+      busyRef.current = false;
     }
   };
 
   const handleDelete = async (ev: FestivalPricingConfig) => {
-    if (events.length <= 1) return;
+    if (events.length <= 1 || busyRef.current) return;
+    busyRef.current = true;
     try {
       setBusyId(ev.id);
       setError(null);
@@ -76,6 +85,7 @@ export function AdminConfigPage() {
       setError(err instanceof Error ? err.message : 'Failed to delete event');
     } finally {
       setBusyId(null);
+      busyRef.current = false;
     }
   };
 

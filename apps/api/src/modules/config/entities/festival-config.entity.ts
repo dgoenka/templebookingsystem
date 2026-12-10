@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn, VersionColumn } from 'typeorm';
 import type {
   EventProduct,
   FestivalDay,
@@ -12,6 +12,7 @@ import type {
  * Eliminates hardcoded business constants so temple organizers can manage multiple events dynamically.
  */
 @Entity({ name: 'festival_configs' })
+@Index(['isPublished', 'displayOrder', 'createdAt'])
 export class FestivalConfigEntity implements FestivalPricingConfig {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -97,6 +98,18 @@ export class FestivalConfigEntity implements FestivalPricingConfig {
 
   @Column({ type: 'jsonb', default: [] })
   festivalDays: FestivalDay[];
+
+  /**
+   * Client-supplied `Idempotency-Key` for create/duplicate operations.
+   * Unique so double-submits replay the originally created event.
+   */
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  idempotencyKey?: string | null;
+
+  /** Optimistic-lock version: concurrent edits conflict (409) instead of clobbering. */
+  @VersionColumn()
+  version: number;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

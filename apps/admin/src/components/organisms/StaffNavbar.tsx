@@ -64,26 +64,57 @@ export function StaffNavbar() {
             </IconButton>
 
             <Drawer anchor="left" open={navDrawerOpen} onClose={closeNavDrawer}>
-              <Box sx={{ width: 260 }} role="presentation">
+              <Box sx={{ width: { xs: 'min(300px, 85vw)', sm: 300 } }} role="presentation">
                 <Box
                   sx={{
                     p: 2,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.25,
+                    gap: 1.5,
                     bgcolor: 'primary.main',
                     color: 'primary.contrastText',
                   }}
                 >
-                  <AdminPanelSettingsIcon sx={{ color: '#FFD54F' }} />
-                  <Box>
-                    <Typography variant="subtitle1" fontWeight={700} lineHeight={1.15}>
+                  <Box
+                    sx={{
+                      width: 44,
+                      height: 44,
+                      flexShrink: 0,
+                      borderRadius: 1.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      bgcolor: 'rgba(255,255,255,0.16)',
+                    }}
+                  >
+                    <AdminPanelSettingsIcon sx={{ color: '#FFD54F' }} />
+                  </Box>
+                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                    <Typography variant="subtitle1" fontWeight={700} lineHeight={1.2} noWrap>
                       Temple Staff Portal
                     </Typography>
                     {user && (
-                      <Typography variant="caption" sx={{ opacity: 0.85 }}>
-                        {user.username} ({user.role})
-                      </Typography>
+                      <>
+                        <Typography
+                          variant="body2"
+                          noWrap
+                          title={user.username}
+                          sx={{ opacity: 0.95, fontWeight: 600 }}
+                        >
+                          {user.username}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          noWrap
+                          sx={{ opacity: 0.8, letterSpacing: 0.4, textTransform: 'uppercase' }}
+                        >
+                          {user.role === 'SENIOR_VOLUNTEER'
+                            ? 'Senior Volunteer'
+                            : user.role === 'ADMIN'
+                              ? 'Admin'
+                              : 'Volunteer'}
+                        </Typography>
+                      </>
                     )}
                   </Box>
                 </Box>
@@ -96,7 +127,7 @@ export function StaffNavbar() {
                       selected={location.pathname === '/'}
                       onClick={closeNavDrawer}
                     >
-                      <ListItemIcon>
+                      <ListItemIcon sx={{ minWidth: 40 }}>
                         <DashboardIcon />
                       </ListItemIcon>
                       <ListItemText primary="Dashboard" />
@@ -109,7 +140,7 @@ export function StaffNavbar() {
                       selected={location.pathname === '/door-list'}
                       onClick={closeNavDrawer}
                     >
-                      <ListItemIcon>
+                      <ListItemIcon sx={{ minWidth: 40 }}>
                         <HowToRegIcon />
                       </ListItemIcon>
                       <ListItemText primary="Door List" />
@@ -122,7 +153,7 @@ export function StaffNavbar() {
                       selected={location.pathname === '/volunteers'}
                       onClick={closeNavDrawer}
                     >
-                      <ListItemIcon>
+                      <ListItemIcon sx={{ minWidth: 40 }}>
                         <GroupIcon />
                       </ListItemIcon>
                       <ListItemText primary="Volunteers" />
@@ -135,7 +166,7 @@ export function StaffNavbar() {
                       selected={location.pathname === '/config'}
                       onClick={closeNavDrawer}
                     >
-                      <ListItemIcon>
+                      <ListItemIcon sx={{ minWidth: 40 }}>
                         <TuneIcon />
                       </ListItemIcon>
                       <ListItemText primary="Organizer Config" />
@@ -178,8 +209,13 @@ export function StaffNavbar() {
                   sx={{
                     bgcolor: 'rgba(255,255,255,0.18)',
                     color: '#FFF',
-                    maxWidth: { xs: 100, sm: 'none' },
+                    maxWidth: { xs: 110, sm: 220 },
                     fontSize: { xs: '0.72rem', sm: '0.8125rem' },
+                    '& .MuiChip-label': {
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    },
                     '&:hover': { bgcolor: 'rgba(255,255,255,0.28)' },
                   }}
                 />
@@ -190,11 +226,11 @@ export function StaffNavbar() {
                   anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                   transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                 >
-                  <Box sx={{ px: 2, py: 1 }}>
-                    <Typography variant="subtitle2" fontWeight={700}>
+                  <Box sx={{ px: 2, py: 1, maxWidth: 260 }}>
+                    <Typography variant="subtitle2" fontWeight={700} noWrap title={user.username}>
                       {user.username}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" color="text.secondary" display="block" noWrap>
                       Role: {user.role}
                     </Typography>
                   </Box>

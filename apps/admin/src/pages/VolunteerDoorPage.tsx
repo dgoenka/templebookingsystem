@@ -2,17 +2,21 @@ import { Alert, Box, CircularProgress, Stack, Typography } from '@mui/material';
 import type {
   BookingRecord,
   FestivalPricingConfig,
-  PaginatedVolunteerBookings,
   SortDirection,
   VolunteerSortField,
 } from '@garba/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { VolunteerDoorBoard } from '../components/organisms/VolunteerDoorBoard';
 import { useAuth } from '../context/AuthContext';
 import { staffApi } from '../services/staffApi';
 
 /**
  * Page for temple volunteers and admins to view paid attendees and check guests in.
+ *
+ * Config/events load once; bookings refetch on filter changes with a
+ * debounced, abortable search (stale responses can't overwrite newer ones).
+ * Mutations patch local state from the API-returned record and report
+ * success/failure to the board's dialogs honestly.
  */
 export function VolunteerDoorPage() {
   const { user } = useAuth();
@@ -20,11 +24,13 @@ export function VolunteerDoorPage() {
 
   const [config, setConfig] = useState<FestivalPricingConfig | null>(null);
   const [events, setEvents] = useState<FestivalPricingConfig[]>([]);
+  const [eventsError, setEventsError] = useState<string | null>(null);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [checkedInFilter, setCheckedInFilter] = useState('ALL');
   const [dayFilter, setDayFilter] = useState('ALL');
@@ -34,43 +40,76 @@ export function VolunteerDoorPage() {
   const [sortBy, setSortBy] = useState<VolunteerSortField>('createdAt');
   const [sortOrder, setSortOrder] = useState<SortDirection>('desc');
 
-  const fetchData = useCallback(async () => {
+  const bookingsRequestRef = useRef(0);
+
+  // Debounce search typing (300ms) so each keystroke doesn't hit the API.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Config + event list: load once (they don't depend on search/filters).
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cfg = await staffApi.getConfig();
+        if (active) setConfig(cfg);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load configuration');
+      }
+      try {
+        const allEvents = await staffApi.listAllEvents();
+        if (active) setEvents(allEvents);
+      } catch {
+        // Board falls back to the primary config per booking; surface it.
+        if (active) {
+          setEventsError(
+            'Could not load the full event list — bookings from other events may show the primary event\'s settings.',
+          );
+        }
+      }
+      if (active) setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const fetchBookings = useCallback(async () => {
+    const requestId = ++bookingsRequestRef.current;
+    const controller = new AbortController();
     try {
       setError(null);
-      const trimmedSearch = search.trim();
-      const [cfg, allEvents, result] = await Promise.all([
-        staffApi.getConfig(),
-        staffApi.listAllEvents().catch(() => [] as FestivalPricingConfig[]),
-        isRegularVolunteer && !trimmedSearch
-          ? Promise.resolve<PaginatedVolunteerBookings>({
-              items: [],
-              total: 0,
-              page: 1,
-              limit: rowsPerPage,
-            })
-          : staffApi.listVolunteerBookings({
-              search,
-              status: isRegularVolunteer ? 'ALL' : statusFilter,
-              checkedIn: isRegularVolunteer ? 'ALL' : checkedInFilter,
-              dayId: isRegularVolunteer ? 'ALL' : dayFilter,
-              page: page + 1,
-              limit: rowsPerPage,
-              sortBy,
-              sortOrder,
-            }),
-      ]);
-      setConfig(cfg);
-      setEvents(allEvents);
+      const trimmedSearch = debouncedSearch.trim();
+      if (isRegularVolunteer && !trimmedSearch) {
+        setBookings([]);
+        setTotalBookings(0);
+        return;
+      }
+      const result = await staffApi.listVolunteerBookings(
+        {
+          search: debouncedSearch,
+          status: isRegularVolunteer ? 'ALL' : statusFilter,
+          checkedIn: isRegularVolunteer ? 'ALL' : checkedInFilter,
+          dayId: isRegularVolunteer ? 'ALL' : dayFilter,
+          page: page + 1,
+          limit: rowsPerPage,
+          sortBy,
+          sortOrder,
+        },
+        { signal: controller.signal },
+      );
+      if (requestId !== bookingsRequestRef.current) return; // superseded
       setBookings(result.items);
       setTotalBookings(result.total);
     } catch (err) {
+      if (controller.signal.aborted || requestId !== bookingsRequestRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to load door list');
-    } finally {
-      setLoading(false);
     }
   }, [
     isRegularVolunteer,
-    search,
+    debouncedSearch,
     statusFilter,
     checkedInFilter,
     dayFilter,
@@ -81,15 +120,41 @@ export function VolunteerDoorPage() {
   ]);
 
   useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+    void fetchBookings();
+  }, [fetchBookings]);
 
-  const handleToggleCheckIn = async (bookingId: string, nextCheckedIn: boolean, dayId?: string) => {
+  const patchBooking = useCallback(
+    (updated: BookingRecord) => {
+      const filtersActive =
+        !isRegularVolunteer &&
+        (statusFilter !== 'ALL' || checkedInFilter !== 'ALL' || dayFilter !== 'ALL');
+      setBookings((prev) => {
+        const exists = prev.some((b) => b.id === updated.id);
+        if (!exists) return prev;
+        // With active filters the patched row may no longer belong to the
+        // filtered view — refetch instead of showing stale membership.
+        if (filtersActive) {
+          void fetchBookings();
+          return prev;
+        }
+        return prev.map((b) => (b.id === updated.id ? updated : b));
+      });
+    },
+    [fetchBookings, isRegularVolunteer, statusFilter, checkedInFilter, dayFilter],
+  );
+
+  const handleToggleCheckIn = async (
+    bookingId: string,
+    nextCheckedIn: boolean,
+    dayId?: string,
+  ): Promise<boolean> => {
     try {
-      await staffApi.setCheckIn(bookingId, nextCheckedIn, dayId);
-      await fetchData();
+      const updated = await staffApi.setCheckIn(bookingId, nextCheckedIn, dayId);
+      patchBooking(updated);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update check-in');
+      return false;
     }
   };
 
@@ -97,24 +162,32 @@ export function VolunteerDoorPage() {
     bookingId: string,
     productId: string,
     deliveredQuantity: number,
-  ) => {
+  ): Promise<boolean> => {
     try {
-      await staffApi.setProductDistributed(bookingId, productId, deliveredQuantity);
-      await fetchData();
+      const updated = await staffApi.setProductDistributed(
+        bookingId,
+        productId,
+        deliveredQuantity,
+      );
+      patchBooking(updated);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update product distribution');
+      return false;
     }
   };
 
   const handleMarkPaid = async (
     bookingId: string,
     paymentMethod: 'CASH' | 'CARD_SIMULATED' | 'UPI_SIMULATED',
-  ) => {
+  ): Promise<boolean> => {
     try {
-      await staffApi.markPaid(bookingId, paymentMethod);
-      await fetchData();
+      const updated = await staffApi.markPaid(bookingId, paymentMethod);
+      patchBooking(updated);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to mark booking as paid');
+      return false;
     }
   };
 
@@ -139,6 +212,7 @@ export function VolunteerDoorPage() {
       </Box>
 
       {error && <Alert severity="error">{error}</Alert>}
+      {eventsError && <Alert severity="warning">{eventsError}</Alert>}
 
       <VolunteerDoorBoard
         bookings={bookings}
@@ -186,7 +260,7 @@ export function VolunteerDoorPage() {
         onToggleCheckIn={handleToggleCheckIn}
         onToggleDistribute={handleToggleDistribute}
         onMarkPaid={handleMarkPaid}
-        onFind={() => void fetchData()}
+        onFind={() => void fetchBookings()}
       />
     </Stack>
   );

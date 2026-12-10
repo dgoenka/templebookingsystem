@@ -9,35 +9,107 @@ import type {
 } from '@garba/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
+const REQUEST_TIMEOUT_MS = 20_000;
+
+/** Structured validation issue returned by the API (shared FE/BE keys). */
+export interface ApiValidationIssue {
+  field: string;
+  messageKey: string;
+  params?: Record<string, string | number>;
+}
+
+/** Error carrying HTTP status and structured validation details. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly issues?: ApiValidationIssue[];
+  readonly fieldErrors?: Array<{ field: string; message: string }>;
+
+  constructor(
+    message: string,
+    status: number,
+    details?: { issues?: ApiValidationIssue[]; fieldErrors?: Array<{ field: string; message: string }> },
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.issues = details?.issues;
+    this.fieldErrors = details?.fieldErrors;
+  }
+}
+
+interface ApiErrorBody {
+  message?: string | string[];
+  issues?: ApiValidationIssue[];
+  errors?: Array<{ field: string; message: string }>;
+}
 
 /**
- * Generic JSON fetch wrapper with structured error extraction.
+ * Generic JSON fetch wrapper with timeout, structured error extraction
+ * (status + validation issues / field errors preserved for the UI).
  */
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers ?? {}),
-    },
-    ...options,
-  });
+  const { headers, signal, ...rest } = options ?? {};
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
 
-  if (!response.ok) {
-    let errorMessage = `Request failed (${response.status})`;
-    try {
-      const data = (await response.json()) as { message?: string | string[] };
-      if (Array.isArray(data.message)) {
-        errorMessage = data.message.join(', ');
-      } else if (data.message) {
-        errorMessage = data.message;
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...rest,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(headers ?? {}),
+      },
+    });
+
+    if (!response.ok) {
+      let errorMessage = `Request failed (${response.status})`;
+      let issues: ApiValidationIssue[] | undefined;
+      let fieldErrors: Array<{ field: string; message: string }> | undefined;
+      try {
+        const data = (await response.json()) as ApiErrorBody;
+        issues = data.issues;
+        fieldErrors = data.errors;
+        if (Array.isArray(data.message)) {
+          errorMessage = data.message.join(', ');
+        } else if (data.message) {
+          errorMessage = data.message;
+        }
+        if (fieldErrors && fieldErrors.length > 0 && errorMessage === 'Validation failed') {
+          errorMessage = fieldErrors.map((e) => e.message).join(', ');
+        }
+      } catch {
+        // Ignore JSON parse failures on error responses
       }
-    } catch {
-      // Ignore JSON parse failures on error responses
+      throw new ApiError(errorMessage, response.status, { issues, fieldErrors });
     }
-    throw new Error(errorMessage);
-  }
 
-  return (await response.json()) as T;
+    return (await response.json()) as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError('Request timed out. Please check your connection and try again.', 0);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+/** Strips server-managed fields before sending an update payload. */
+function stripServerFields(payload: Partial<FestivalPricingConfig>): Partial<FestivalPricingConfig> {
+  const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = payload as Partial<
+    FestivalPricingConfig
+  > & { createdAt?: string; updatedAt?: string; version?: number; idempotencyKey?: string };
+  const { version: _version, idempotencyKey: _key, ...clean } = rest;
+  return clean;
+}
+
+function localeQuery(locale?: string): string {
+  return locale ? `?locale=${encodeURIComponent(locale)}` : '';
 }
 
 /**
@@ -45,40 +117,47 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
  */
 export const apiClient = {
   /** Fetches the active configurable pricing, age rules, and festival days. */
-  getConfig(): Promise<FestivalPricingConfig> {
-    return request<FestivalPricingConfig>('/config');
+  getConfig(locale?: string): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(`/config${localeQuery(locale)}`);
   },
 
   /** Lists all published events for the customer homepage. */
-  listPublishedEvents(): Promise<FestivalPricingConfig[]> {
-    return request<FestivalPricingConfig[]>('/config/events');
+  listPublishedEvents(locale?: string): Promise<FestivalPricingConfig[]> {
+    return request<FestivalPricingConfig[]>(`/config/events${localeQuery(locale)}`);
   },
 
   /** Fetches a single event configuration by slug or UUID. */
-  getEvent(slugOrId: string): Promise<FestivalPricingConfig> {
-    return request<FestivalPricingConfig>(`/config/events/${encodeURIComponent(slugOrId)}`);
+  getEvent(slugOrId: string, locale?: string): Promise<FestivalPricingConfig> {
+    return request<FestivalPricingConfig>(
+      `/config/events/${encodeURIComponent(slugOrId)}${localeQuery(locale)}`,
+    );
   },
 
   /** Updates configurable pricing, age thresholds, or festival dates. */
   updateConfig(payload: Partial<FestivalPricingConfig>): Promise<FestivalPricingConfig> {
     return request<FestivalPricingConfig>('/config', {
       method: 'PUT',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(stripServerFields(payload)),
     });
   },
 
   /** Requests an authoritative server-side price quote. */
-  getQuote(selection: BookingSelectionInput): Promise<PricingBreakdown> {
+  getQuote(selection: BookingSelectionInput & { eventId?: string }): Promise<PricingBreakdown> {
     return request<PricingBreakdown>('/bookings/quote', {
       method: 'POST',
       body: JSON.stringify(selection),
     });
   },
 
-  /** Submits a booking with simulated payment and returns the confirmed record. */
-  createBooking(payload: CreateBookingPayload): Promise<BookingRecord> {
+  /**
+   * Submits a booking with simulated payment and returns the confirmed record.
+   * When `idempotencyKey` is provided, retries/double-submits of the same
+   * purchase return the originally created booking instead of duplicates.
+   */
+  createBooking(payload: CreateBookingPayload, idempotencyKey?: string): Promise<BookingRecord> {
     return request<BookingRecord>('/bookings', {
       method: 'POST',
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
       body: JSON.stringify(payload),
     });
   },

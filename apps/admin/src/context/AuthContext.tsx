@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { getStoredToken, setStoredToken, staffApi } from '../services/staffApi';
+import { getStoredToken, setStoredToken, StaffApiError, staffApi } from '../services/staffApi';
 
 interface AuthContextValue {
   user: StaffUserProfile | null;
@@ -40,8 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staffApi
       .getMe()
       .then((profile) => setUser(profile))
-      .catch(() => {
-        setStoredToken(null);
+      .catch((err) => {
+        // Only a definitive 401 destroys the session. Transient network/5xx
+        // failures keep the stored token so a reload can recover.
+        if (err instanceof StaffApiError && err.status === 401) {
+          setStoredToken(null);
+        }
         setUser(null);
       })
       .finally(() => setLoading(false));

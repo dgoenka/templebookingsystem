@@ -14,7 +14,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import { getEventProducts, getLatestOpenedDay, type FestivalPricingConfig } from '@garba/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { staffApi } from '../services/staffApi';
 
@@ -27,19 +27,17 @@ export function AdminEventDistributionPage() {
   const [event, setEvent] = useState<FestivalPricingConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  // Single-flight: while ANY toggle is pending every toggle button is
+  // disabled, so responses can never land out of order against one row.
+  const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(new Set());
+  const busyRef = useRef(false);
 
   const loadEvent = useCallback(async () => {
     if (!id) return;
     try {
       setError(null);
-      const list = await staffApi.listAllEvents();
-      const found = list.find((e) => e.id === id);
-      if (!found) {
-        setError('Event not found');
-      } else {
-        setEvent(found);
-      }
+      const found = await staffApi.getEvent(id);
+      setEvent(found);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load event');
     } finally {
@@ -52,30 +50,44 @@ export function AdminEventDistributionPage() {
   }, [loadEvent]);
 
   const handleToggleDay = async (dayId: string, nextOpen: boolean) => {
-    if (!event) return;
+    if (!event || busyRef.current) return;
+    busyRef.current = true;
+    const key = `day:${dayId}`;
     try {
-      setBusyKey(`day:${dayId}`);
+      setPendingKeys((prev) => new Set(prev).add(key));
       setError(null);
       const updated = await staffApi.toggleDayCheckIn(event.id, dayId, nextOpen);
       setEvent(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update day check-in status');
     } finally {
-      setBusyKey(null);
+      setPendingKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      busyRef.current = false;
     }
   };
 
   const handleToggleProduct = async (productId: string, nextOpen: boolean) => {
-    if (!event) return;
+    if (!event || busyRef.current) return;
+    busyRef.current = true;
+    const key = `prod:${productId}`;
     try {
-      setBusyKey(`prod:${productId}`);
+      setPendingKeys((prev) => new Set(prev).add(key));
       setError(null);
       const updated = await staffApi.toggleProductDistribution(event.id, productId, nextOpen);
       setEvent(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update product distribution status');
     } finally {
-      setBusyKey(null);
+      setPendingKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      busyRef.current = false;
     }
   };
 
@@ -142,7 +154,7 @@ export function AdminEventDistributionPage() {
             {event.festivalDays.map((day) => {
               const isOpen = Boolean(day.isOpenForCheckIn);
               const isLatest = latestOpenedDay?.id === day.id;
-              const isBusy = busyKey === `day:${day.id}`;
+              const isBusy = pendingKeys.size > 0;
 
               return (
                 <Card key={day.id} variant="outlined">
@@ -206,7 +218,7 @@ export function AdminEventDistributionPage() {
           <Stack spacing={1.5}>
             {products.map((prod) => {
               const isOpen = Boolean(prod.isOpenForDistribution);
-              const isBusy = busyKey === `prod:${prod.id}`;
+              const isBusy = pendingKeys.size > 0;
 
               return (
                 <Card key={prod.id} variant="outlined">

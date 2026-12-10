@@ -137,3 +137,130 @@ describe('validateBookingPayload', () => {
     assert.equal(issues[0].messageKey, 'validation.adultRequiredForChildren');
   });
 });
+
+describe('validateBookingPayload hardening', () => {
+  const basePayload = {
+    payer: { fullName: 'Test User', email: 'test@example.com', phone: '+1 555-010-2222', age: 30 },
+    selection: {
+      allDaysAdults: 1,
+      allDaysChildren: 0,
+      allDaysInfants: 0,
+      daySelections: [] as Array<{ dayId: string; adults: number; children: number; infants: number }>,
+      dandiyaPairs: 0,
+    },
+    paymentMethod: 'CARD_SIMULATED' as const,
+  };
+
+  it('rejects quantities above the per-field cap', () => {
+    const issues = validateBookingPayload(
+      { ...basePayload, selection: { ...basePayload.selection, allDaysAdults: 100000 } },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(issues.some((i) => i.messageKey === 'validation.quantityInvalid'));
+  });
+
+  it('rejects non-integer quantities and ages', () => {
+    const issues = validateBookingPayload(
+      {
+        ...basePayload,
+        payer: { ...basePayload.payer, age: 18.5 },
+        selection: { ...basePayload.selection, allDaysAdults: 0.5 },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(issues.some((i) => i.field === 'payer.age'));
+    assert.ok(issues.some((i) => i.field === 'selection.allDaysAdults'));
+  });
+
+  it('rejects ages above the maximum', () => {
+    const issues = validateBookingPayload(
+      { ...basePayload, payer: { ...basePayload.payer, age: 9999 } },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(issues.some((i) => i.field === 'payer.age'));
+  });
+
+  it('requires a ticket (sticks-only selections are empty)', () => {
+    const issues = validateBookingPayload(
+      {
+        ...basePayload,
+        selection: { ...basePayload.selection, allDaysAdults: 0, dandiyaPairs: 2 },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(issues.some((i) => i.messageKey === 'validation.emptySelection'));
+  });
+
+  it('rejects unknown and duplicate product selections', () => {
+    const unknown = validateBookingPayload(
+      {
+        ...basePayload,
+        selection: {
+          ...basePayload.selection,
+          productSelections: [{ productId: 'bogus-product', quantity: 1 }],
+        },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(unknown.some((i) => i.messageKey === 'validation.unknownProduct'));
+
+    const duplicate = validateBookingPayload(
+      {
+        ...basePayload,
+        selection: {
+          ...basePayload.selection,
+          dandiyaPairs: 5,
+          productSelections: [
+            { productId: 'product-dandiya', quantity: 2 },
+            { productId: 'product-dandiya', quantity: 3 },
+          ],
+        },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(duplicate.some((i) => i.messageKey === 'validation.duplicateProduct'));
+  });
+
+  it('rejects productSelections inconsistent with dandiyaPairs', () => {
+    const issues = validateBookingPayload(
+      {
+        ...basePayload,
+        selection: {
+          ...basePayload.selection,
+          dandiyaPairs: 10,
+          productSelections: [{ productId: 'product-dandiya', quantity: 0 }],
+        },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(issues.some((i) => i.messageKey === 'validation.productSelectionMismatch'));
+  });
+
+  it('evaluates accompaniment on merged duplicate day entries', () => {
+    const issues = validateBookingPayload(
+      {
+        ...basePayload,
+        selection: {
+          allDaysAdults: 0,
+          allDaysChildren: 0,
+          allDaysInfants: 0,
+          daySelections: [
+            { dayId: 'day-1', adults: 0, children: 1, infants: 0 },
+            { dayId: 'day-1', adults: 1, children: 0, infants: 0 },
+          ],
+          dandiyaPairs: 0,
+        },
+      },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(!issues.some((i) => i.messageKey === 'validation.adultRequiredForChildren'));
+  });
+
+  it('rejects phone numbers without enough digits', () => {
+    const issues = validateBookingPayload(
+      { ...basePayload, payer: { ...basePayload.payer, phone: '!!!!!!!' } },
+      DEFAULT_CONFIG,
+    );
+    assert.ok(issues.some((i) => i.field === 'payer.phone'));
+  });
+});

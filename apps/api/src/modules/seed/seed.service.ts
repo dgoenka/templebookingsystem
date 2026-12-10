@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { calculateBookingPrice, type CreateBookingPayload } from '@garba/shared';
+import { isUniqueViolation } from '../../common/pg-errors.util';
+import { isProduction } from '../../common/secrets.util';
 import { AuthService } from '../auth/auth.service';
 import { FestivalConfigService } from '../config/config.service';
 import { BookingEntity } from '../bookings/entities/booking.entity';
@@ -27,7 +29,30 @@ export class SeedService implements OnApplicationBootstrap {
    * Lifecycle hook executed once the Nest application has bootstrapped.
    */
   async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.runSeeding();
+    } catch (error) {
+      // Seeding is best-effort: never crashloop the API process over it.
+      this.logger.error(
+        'Seeding failed; continuing startup',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  private async runSeeding(): Promise<void> {
     const config = await this.configService.getActiveConfig();
+
+    // Dummy bookings/staff provisioning must never run in production unless
+    // the operator explicitly opts in with SEED_ENABLED=true.
+    const seedingEnabled =
+      !isProduction() || this.envConfig.get<string>('SEED_ENABLED') === 'true';
+    if (!seedingEnabled) {
+      this.logger.warn(
+        'NODE_ENV=production and SEED_ENABLED!=true: skipping staff/dummy-booking seeding',
+      );
+      return;
+    }
 
     const adminPassword = this.envConfig.get<string>('SEED_ADMIN_PASSWORD');
     const adminEmail = this.envConfig.get<string>('SEED_ADMIN_EMAIL', 'admin@templeevents.local');
@@ -449,7 +474,13 @@ export class SeedService implements OnApplicationBootstrap {
         checkedInAt: sample.checkedIn ? new Date() : null,
       });
 
-      await this.bookingRepo.save(entity);
+      try {
+        await this.bookingRepo.save(entity);
+      } catch (error) {
+        // Another replica seeded the same fixed code first.
+        if (isUniqueViolation(error)) continue;
+        throw error;
+      }
       seededCount += 1;
     }
 

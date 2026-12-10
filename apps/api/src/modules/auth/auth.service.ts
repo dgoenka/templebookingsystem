@@ -18,9 +18,11 @@ import {
   type StaffRole,
   type StaffUserProfile,
 } from '@garba/shared';
+import { isUniqueViolation } from '../../common/pg-errors.util';
+import { isProduction, isWeakSecret } from '../../common/secrets.util';
 import { MailService } from '../mail/mail.service';
 import { StaffUserEntity } from './entities/staff-user.entity';
-import { hashPassword, verifyPassword } from './password.util';
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password.util';
 import { signStaffToken, verifyStaffToken, type StaffTokenPayload } from './token.util';
 
 function hashResetToken(rawToken: string): string {
@@ -42,13 +44,19 @@ export class AuthService {
     private readonly mailService: MailService,
   ) {
     const configuredSecret = this.configService.get<string>('AUTH_JWT_SECRET');
-    if (configuredSecret && configuredSecret.length >= 16) {
-      this.jwtSecret = configuredSecret;
+    if (!isWeakSecret(configuredSecret, 32)) {
+      this.jwtSecret = configuredSecret!.trim();
+    } else if (isProduction()) {
+      // Fail closed: a missing/placeholder secret in production would either
+      // invalidate every session on restart or allow token forgery.
+      throw new Error(
+        'AUTH_JWT_SECRET must be set to a strong (>=32 chars, non-placeholder) value in production',
+      );
     } else {
       // Ephemeral per-process secret if env is unset; never hardcode a static secret
       this.jwtSecret = crypto.randomBytes(32).toString('hex');
       this.logger.warn(
-        'AUTH_JWT_SECRET not configured; using ephemeral per-process secret.',
+        'AUTH_JWT_SECRET not configured or weak; using ephemeral per-process secret (dev only).',
       );
     }
   }
@@ -63,7 +71,13 @@ export class AuthService {
       where: [{ email: normalized }, { username: normalized }],
     });
 
-    if (!user || !user.isActive || !verifyPassword(password, user.passwordHash)) {
+    // Always run a scrypt verification (against a dummy hash for unknown or
+    // inactive accounts) so timing doesn't reveal whether the account exists.
+    const passwordOk = await verifyPassword(
+      password,
+      user && user.isActive ? user.passwordHash : DUMMY_PASSWORD_HASH,
+    );
+    if (!user || !user.isActive || !passwordOk) {
       throw new UnauthorizedException('Invalid username or password');
     }
 
@@ -96,6 +110,14 @@ export class AuthService {
     const user = await this.staffRepo.findOne({ where: { id: claims.sub } });
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Staff account is inactive or missing');
+    }
+
+    // Tokens issued before the latest password change are revoked.
+    if (user.passwordChangedAt) {
+      const changedAtSeconds = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+      if (Number.isFinite(changedAtSeconds) && claims.iat < changedAtSeconds) {
+        throw new UnauthorizedException('Session revoked; please sign in again');
+      }
     }
 
     return user.toProfile();
@@ -145,13 +167,22 @@ export class AuthService {
       username: normalizedEmail,
       email: normalizedEmail,
       fullName: params.fullName,
-      passwordHash: hashPassword(params.password),
+      passwordHash: await hashPassword(params.password),
       role: params.role,
       permissions: [...ROLE_DEFAULT_PERMISSIONS[params.role]],
       isActive: true,
     });
 
-    await this.staffRepo.save(entity);
+    try {
+      await this.staffRepo.save(entity);
+    } catch (error) {
+      // Racing bootstraps (multiple replicas) can both pass the checks above;
+      // the unique index decides the winner — treat a loss as already-seeded.
+      if (isUniqueViolation(error)) {
+        return;
+      }
+      throw error;
+    }
     this.logger.log(`Provisioned ${params.role} staff user "${normalizedEmail}"`);
   }
 
@@ -169,6 +200,10 @@ export class AuthService {
   ): Promise<StaffUserProfile> {
     if (params.role !== 'VOLUNTEER' && params.role !== 'SENIOR_VOLUNTEER') {
       throw new BadRequestException('Role must be VOLUNTEER or SENIOR_VOLUNTEER');
+    }
+    // Only admins may mint senior volunteers (privilege-escalation guard).
+    if (actor.role !== 'ADMIN' && params.role === 'SENIOR_VOLUNTEER') {
+      throw new ForbiddenException('Only admins can create senior volunteer accounts');
     }
 
     const normalizedEmail = (params.email || params.username || '').trim().toLowerCase();
@@ -194,7 +229,7 @@ export class AuthService {
       username: normalizedEmail,
       email: normalizedEmail,
       fullName: params.fullName.trim(),
-      passwordHash: hashPassword(initialPassword),
+      passwordHash: await hashPassword(initialPassword),
       role: params.role,
       permissions: [...ROLE_DEFAULT_PERMISSIONS[params.role]],
       isActive: true,
@@ -202,19 +237,81 @@ export class AuthService {
       resetTokenExpiresAt: inviteExpiresAt,
     });
 
-    const saved = await this.staffRepo.save(entity);
+    let saved: StaffUserEntity;
+    try {
+      saved = await this.staffRepo.save(entity);
+    } catch (error) {
+      // Concurrent duplicate submits can both pass the existence check above;
+      // the unique username/email index rejects the loser. Surface the same
+      // 409 as the sequential path instead of a 500.
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(`Account "${normalizedEmail}" already exists`);
+      }
+      throw error;
+    }
     this.logger.log(`Staff "${actor.email}" created ${params.role} "${normalizedEmail}"`);
 
     const roleLabel = params.role === 'SENIOR_VOLUNTEER' ? 'Senior Volunteer' : 'Volunteer';
-    await this.mailService.sendStaffInviteEmail({
-      to: normalizedEmail,
-      fullName: saved.fullName,
-      roleLabel,
-      invitedBy: actor.fullName,
-      resetToken: rawInviteToken,
-    });
+    // The account is already persisted; a mail failure must not fail the
+    // request (an invite can be resent via resendInvite).
+    try {
+      await this.mailService.sendStaffInviteEmail({
+        to: normalizedEmail,
+        fullName: saved.fullName,
+        roleLabel,
+        invitedBy: actor.fullName,
+        resetToken: rawInviteToken,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send invite email to ${normalizedEmail}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
 
     return saved.toProfile();
+  }
+
+  /**
+   * Regenerates an invite token and re-sends the staff invite email. Used
+   * when the original invite mail failed or expired.
+   */
+  async resendInvite(actor: StaffUserProfile, targetId: string): Promise<{ resent: true }> {
+    const target = await this.staffRepo.findOne({ where: { id: targetId } });
+    if (!target) {
+      throw new NotFoundException('Staff member not found');
+    }
+    if (target.role === 'ADMIN' && actor.role !== 'ADMIN') {
+      throw new ForbiddenException('Only admins can resend admin invites');
+    }
+
+    const rawInviteToken = crypto.randomBytes(32).toString('hex');
+    target.resetTokenHash = hashResetToken(rawInviteToken);
+    target.resetTokenExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    await this.staffRepo.save(target);
+
+    const roleLabel =
+      target.role === 'SENIOR_VOLUNTEER'
+        ? 'Senior Volunteer'
+        : target.role === 'ADMIN'
+          ? 'Admin'
+          : 'Volunteer';
+    try {
+      await this.mailService.sendStaffInviteEmail({
+        to: target.email || target.username,
+        fullName: target.fullName,
+        roleLabel,
+        invitedBy: actor.fullName,
+        resetToken: rawInviteToken,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to re-send invite email to ${target.email || target.username}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new BadRequestException('Invite email could not be sent; please try again shortly');
+    }
+    return { resent: true };
   }
 
   async requestPasswordReset(email: string): Promise<{ ok: true; message: string }> {
@@ -230,11 +327,20 @@ export class AuthService {
       user.resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
       await this.staffRepo.save(user);
 
-      await this.mailService.sendPasswordResetEmail({
-        to: targetEmail,
-        fullName: user.fullName,
-        resetToken: rawToken,
-      });
+      try {
+        await this.mailService.sendPasswordResetEmail({
+          to: targetEmail,
+          fullName: user.fullName,
+          resetToken: rawToken,
+        });
+      } catch (error) {
+        // Keep the generic success response; a mail outage must not become
+        // an account-existence oracle or a failed request.
+        this.logger.error(
+          `Failed to send password reset email to ${targetEmail}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     }
 
     return {
@@ -260,10 +366,25 @@ export class AuthService {
       throw new BadRequestException('Reset link is invalid or has expired.');
     }
 
-    user.passwordHash = hashPassword(newPassword);
-    user.resetTokenHash = null;
-    user.resetTokenExpiresAt = null;
-    await this.staffRepo.save(user);
+    // Atomic compare-and-swap on the token hash: a stale whole-row save here
+    // could clobber a newer reset token issued in the meantime.
+    const passwordHash = await hashPassword(newPassword);
+    const updateResult = await this.staffRepo
+      .createQueryBuilder()
+      .update(StaffUserEntity)
+      .set({
+        passwordHash,
+        resetTokenHash: null,
+        resetTokenExpiresAt: null,
+        passwordChangedAt: new Date(),
+      })
+      .where('id = :id', { id: user.id })
+      .andWhere('resetTokenHash = :tokenHash', { tokenHash })
+      .andWhere('resetTokenExpiresAt > :now', { now: new Date() })
+      .execute();
+    if (!updateResult.affected) {
+      throw new BadRequestException('Reset link is invalid or has expired.');
+    }
 
     this.logger.log(`Password updated via recovery/invite token for "${user.email || user.username}"`);
     return {
@@ -282,8 +403,11 @@ export class AuthService {
       throw new NotFoundException('Staff member not found');
     }
 
-    if (target.role === 'ADMIN' && actor.role !== 'ADMIN') {
-      throw new ForbiddenException('Only admins can remove admin accounts');
+    if (
+      (target.role === 'ADMIN' || target.role === 'SENIOR_VOLUNTEER') &&
+      actor.role !== 'ADMIN'
+    ) {
+      throw new ForbiddenException('Only admins can remove admin or senior volunteer accounts');
     }
 
     await this.staffRepo.remove(target);

@@ -4,6 +4,17 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { isProduction } from '../../common/secrets.util';
+
+/** Escapes user-controlled values interpolated into HTML email bodies. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export interface SendMailOptions {
   to: string;
@@ -42,6 +53,10 @@ export class MailService {
         port,
         secure: port === 465,
         auth: user && pass ? { user, pass } : undefined,
+        // Bounded waits: a dead SMTP server must never hang a request.
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 20_000,
       });
       this.logger.log(`SMTP mail transport configured (${host}:${port})`);
     } else {
@@ -67,6 +82,14 @@ export class MailService {
       });
       this.logger.log(`Sent email "${options.subject}" to ${options.to}`);
       return;
+    }
+
+    if (isProduction()) {
+      // Fail closed: never log or persist token-bearing email bodies here.
+      this.logger.error(
+        `SMTP not configured in production; email "${options.subject}" to ${options.to} was NOT sent`,
+      );
+      throw new Error('SMTP is not configured');
     }
 
     // Local development fallback: log + write to ./storage/emails for easy inspection
@@ -123,9 +146,9 @@ export class MailService {
     const html = `
       <div style="font-family: sans-serif; line-height: 1.6; color: #231815;">
         <h2 style="color: #6B1D2F;">Welcome to Temple Staff Portal</h2>
-        <p>Namaste ${params.fullName},</p>
-        <p><strong>${params.invitedBy}</strong> has invited you as <strong>${params.roleLabel}</strong>.</p>
-        <p>Your sign-in email: <code>${params.to}</code></p>
+        <p>Namaste ${escapeHtml(params.fullName)},</p>
+        <p><strong>${escapeHtml(params.invitedBy)}</strong> has invited you as <strong>${escapeHtml(params.roleLabel)}</strong>.</p>
+        <p>Your sign-in email: <code>${escapeHtml(params.to)}</code></p>
         <p>
           <a href="${link}" style="display:inline-block;padding:10px 18px;background:#6B1D2F;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
             Set Password &amp; Sign In
@@ -158,7 +181,7 @@ export class MailService {
     const html = `
       <div style="font-family: sans-serif; line-height: 1.6; color: #231815;">
         <h2 style="color: #6B1D2F;">Password Recovery</h2>
-        <p>Namaste ${params.fullName},</p>
+        <p>Namaste ${escapeHtml(params.fullName)},</p>
         <p>We received a request to reset your Temple Staff Portal password.</p>
         <p>
           <a href="${link}" style="display:inline-block;padding:10px 18px;background:#6B1D2F;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">

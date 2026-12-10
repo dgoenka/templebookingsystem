@@ -1,4 +1,10 @@
-import type { BookingSelectionInput, PaymentMethod } from '@garba/shared';
+import type {
+  BookingSelectionInput,
+  DayAttendeeSelection,
+  PaymentMethod,
+} from '@garba/shared';
+
+type ProductSelection = { productId: string; quantity: number };
 
 export interface SavedBookingProgress {
   selection: BookingSelectionInput;
@@ -11,34 +17,97 @@ export interface SavedBookingProgress {
   age: string;
   notes: string;
   paymentMethod: PaymentMethod;
+  /** Stable purchase-attempt key; survives reload so a lost-response retry replays. */
+  idempotencyKey?: string;
   updatedAt: string;
 }
 
 const STORAGE_PREFIX = 'garba_booking_progress:';
+const MAX_COUNT = 99;
+
+/**
+ * Progress is kept in sessionStorage (tab-scoped, discarded on close) rather
+ * than localStorage: it contains personal contact details that should not
+ * linger indefinitely on shared/kiosk browsers.
+ */
+function storage(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 export function getBookingProgressKey(eventId: string): string {
   return `${STORAGE_PREFIX}${eventId}`;
 }
 
+/** Coerces an untrusted stored count to an integer in [0, MAX_COUNT]. */
+function sanitizeCount(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(MAX_COUNT, Math.floor(n)));
+}
+
+function sanitizeSelection(raw: unknown): BookingSelectionInput | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const sel = raw as Record<string, unknown>;
+
+  const daySelections: DayAttendeeSelection[] = [];
+  if (Array.isArray(sel.daySelections)) {
+    for (const entry of sel.daySelections) {
+      if (!entry || typeof entry !== 'object') continue;
+      const d = entry as Record<string, unknown>;
+      if (typeof d.dayId !== 'string' || !d.dayId) continue;
+      daySelections.push({
+        dayId: d.dayId,
+        adults: sanitizeCount(d.adults),
+        children: sanitizeCount(d.children),
+        infants: sanitizeCount(d.infants),
+      });
+    }
+  }
+
+  const productSelections: ProductSelection[] = [];
+  if (Array.isArray(sel.productSelections)) {
+    for (const entry of sel.productSelections) {
+      if (!entry || typeof entry !== 'object') continue;
+      const p = entry as Record<string, unknown>;
+      if (typeof p.productId !== 'string' || !p.productId) continue;
+      productSelections.push({
+        productId: p.productId,
+        quantity: sanitizeCount(p.quantity),
+      });
+    }
+  }
+
+  return {
+    allDaysAdults: sanitizeCount(sel.allDaysAdults),
+    allDaysChildren: sanitizeCount(sel.allDaysChildren),
+    allDaysInfants: sanitizeCount(sel.allDaysInfants),
+    daySelections,
+    dandiyaPairs: sanitizeCount(sel.dandiyaPairs),
+    ...(productSelections.length > 0 ? { productSelections } : {}),
+  };
+}
+
 export function loadBookingProgress(eventId: string): SavedBookingProgress | null {
-  if (typeof window === 'undefined' || !eventId) return null;
+  const store = storage();
+  if (!store || !eventId) return null;
   try {
-    const raw = window.localStorage.getItem(getBookingProgressKey(eventId));
+    const raw = store.getItem(getBookingProgressKey(eventId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedBookingProgress>;
-    if (!parsed || typeof parsed !== 'object' || !parsed.selection) return null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const selection = sanitizeSelection(parsed.selection);
+    if (!selection) return null;
     return {
-      selection: {
-        allDaysAdults: Number(parsed.selection.allDaysAdults) || 0,
-        allDaysChildren: Number(parsed.selection.allDaysChildren) || 0,
-        allDaysInfants: Number(parsed.selection.allDaysInfants) || 0,
-        daySelections: Array.isArray(parsed.selection.daySelections)
-          ? parsed.selection.daySelections
-          : [],
-        dandiyaPairs: Number(parsed.selection.dandiyaPairs) || 0,
-      },
+      selection,
       passMode: parsed.passMode === 'SPECIFIC_DAYS' ? 'SPECIFIC_DAYS' : 'ALL_DAYS',
-      selectedDayIds: Array.isArray(parsed.selectedDayIds) ? parsed.selectedDayIds : [],
+      selectedDayIds: Array.isArray(parsed.selectedDayIds)
+        ? parsed.selectedDayIds.filter((d): d is string => typeof d === 'string')
+        : [],
       activeStep:
         typeof parsed.activeStep === 'number'
           ? Math.max(0, Math.min(2, parsed.activeStep))
@@ -54,6 +123,10 @@ export function loadBookingProgress(eventId: string): SavedBookingProgress | nul
         parsed.paymentMethod === 'CARD_SIMULATED'
           ? parsed.paymentMethod
           : 'CARD_SIMULATED',
+      idempotencyKey:
+        typeof parsed.idempotencyKey === 'string' && parsed.idempotencyKey
+          ? parsed.idempotencyKey
+          : undefined,
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     };
   } catch {
@@ -65,22 +138,24 @@ export function saveBookingProgress(
   eventId: string,
   progress: Omit<SavedBookingProgress, 'updatedAt'>,
 ): void {
-  if (typeof window === 'undefined' || !eventId) return;
+  const store = storage();
+  if (!store || !eventId) return;
   try {
     const payload: SavedBookingProgress = {
       ...progress,
       updatedAt: new Date().toISOString(),
     };
-    window.localStorage.setItem(getBookingProgressKey(eventId), JSON.stringify(payload));
+    store.setItem(getBookingProgressKey(eventId), JSON.stringify(payload));
   } catch {
     // Ignore storage quota / private mode errors
   }
 }
 
 export function clearBookingProgress(eventId: string): void {
-  if (typeof window === 'undefined' || !eventId) return;
+  const store = storage();
+  if (!store || !eventId) return;
   try {
-    window.localStorage.removeItem(getBookingProgressKey(eventId));
+    store.removeItem(getBookingProgressKey(eventId));
   } catch {
     // Ignore storage errors
   }

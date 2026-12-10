@@ -38,7 +38,7 @@ import {
   type LocalizedEventContent,
   type SupportedLocale,
 } from '@garba/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { staffApi } from '../../services/staffApi';
 
 export interface AdminConfigFormProps {
@@ -123,6 +123,7 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
     () => !config.slug || config.slug === slugifyTitle(config.festivalName),
   );
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
@@ -245,11 +246,22 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
     try {
       setError(null);
       setUploadingGallery(true);
-      const uploaded = await Promise.all(files.map((f) => staffApi.uploadEventImage(f)));
-      setForm((p) => ({
-        ...p,
-        galleryImageUrls: [...(p.galleryImageUrls ?? []), ...uploaded.map((u) => u.url)],
-      }));
+      const results = await Promise.allSettled(files.map((f) => staffApi.uploadEventImage(f)));
+      const uploadedUrls = results
+        .filter((r): r is PromiseFulfilledResult<{ url: string }> => r.status === 'fulfilled')
+        .map((r) => r.value.url);
+      const failedCount = results.length - uploadedUrls.length;
+      if (uploadedUrls.length > 0) {
+        setForm((p) => ({
+          ...p,
+          galleryImageUrls: [...(p.galleryImageUrls ?? []), ...uploadedUrls],
+        }));
+      }
+      if (failedCount > 0) {
+        setError(
+          `${failedCount} of ${files.length} gallery image(s) failed to upload. Successful uploads were kept.`,
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload gallery image');
     } finally {
@@ -281,11 +293,14 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = true;
     setError(null);
     setSavedBanner(false);
     const currentSlugError = validateSlug(form.slug ?? '');
     if (currentSlugError) {
       setError(`Invalid URL Slug: ${currentSlugError}`);
+      savingRef.current = false;
       return;
     }
     try {
@@ -303,6 +318,7 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
       setError(err instanceof Error ? err.message : 'Failed to save configuration');
     } finally {
       setSaving(false);
+      savingRef.current = false;
     }
   };
 

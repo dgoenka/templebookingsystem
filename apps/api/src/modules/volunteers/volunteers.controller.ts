@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -8,7 +18,17 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import type {
   BookingRecord,
   PaginatedVolunteerBookings,
@@ -31,7 +51,9 @@ export class CheckInDto {
 
   @ApiProperty({ required: false, example: 'day-1' })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @MaxLength(64)
   dayId?: string;
 }
 
@@ -50,19 +72,79 @@ export class MarkPaidDto {
 
 export class DistributeProductDto {
   @ApiProperty({ example: 'product-dandiya' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @MaxLength(64)
   productId: string;
 
   @ApiPropertyOptional({ example: 2, minimum: 0 })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(100000)
   deliveredQuantity?: number;
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()
   @IsBoolean()
   distributed?: boolean;
+}
+
+/**
+ * Validated query parameters for the volunteer booking list. Invalid values
+ * are rejected with 400 instead of being silently coerced.
+ */
+export class VolunteerBookingsQueryDto {
+  @ApiPropertyOptional({ name: 'search', required: false, description: 'Search by code, name, email, or phone' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ name: 'status', required: false, enum: ['ALL', 'PAID', 'PENDING_COUNTER', 'CANCELLED'] })
+  @IsOptional()
+  @IsIn(['ALL', 'PAID', 'PENDING_COUNTER', 'CANCELLED'])
+  status?: string;
+
+  @ApiPropertyOptional({ name: 'checkedIn', required: false, enum: ['true', 'false'] })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  checkedIn?: string;
+
+  @ApiPropertyOptional({ name: 'dayId', required: false, description: 'Filter by festival day ID or ALL' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  dayId?: string;
+
+  @ApiPropertyOptional({ name: 'page', required: false, description: '1-based page number (default 1)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ name: 'limit', required: false, description: 'Items per page (default 10, max 100)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({
+    name: 'sortBy',
+    required: false,
+    enum: ['createdAt', 'confirmationCode', 'payerName', 'totalAmount', 'status'],
+  })
+  @IsOptional()
+  @IsIn(['createdAt', 'confirmationCode', 'payerName', 'totalAmount', 'status'])
+  sortBy?: VolunteerSortField;
+
+  @ApiPropertyOptional({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortOrder?: SortDirection;
 }
 
 /**
@@ -99,25 +181,9 @@ export class VolunteersController {
   @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiResponse({ status: 200, description: 'Filtered, sorted, paginated booking list returned.' })
   async listBookings(
-    @Query('search') search?: string,
-    @Query('status') status?: string,
-    @Query('checkedIn') checkedIn?: string,
-    @Query('dayId') dayId?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-    @Query('sortBy') sortBy?: VolunteerSortField,
-    @Query('sortOrder') sortOrder?: SortDirection,
+    @Query() query: VolunteerBookingsQueryDto,
   ): Promise<PaginatedVolunteerBookings> {
-    return this.volunteersService.listBookings({
-      search,
-      status,
-      checkedIn,
-      dayId,
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
-      sortBy,
-      sortOrder,
-    });
+    return this.volunteersService.listBookings(query);
   }
 
   /**
@@ -139,7 +205,7 @@ export class VolunteersController {
   @ApiOperation({ summary: 'Record payment for a pending booking (requires bookings:checkin)' })
   @ApiResponse({ status: 200, description: 'Updated booking payment state.' })
   async markPaid(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: MarkPaidDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<BookingRecord> {
@@ -154,7 +220,7 @@ export class VolunteersController {
   @ApiOperation({ summary: 'Toggle door check-in for a booking (requires bookings:checkin)' })
   @ApiResponse({ status: 200, description: 'Updated booking check-in state.' })
   async updateCheckIn(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CheckInDto,
   ): Promise<BookingRecord> {
     return this.volunteersService.setCheckInStatus(id, dto.checkedIn, dto.dayId);
@@ -168,7 +234,7 @@ export class VolunteersController {
   @ApiOperation({ summary: 'Toggle gate product distribution for a booking (requires bookings:checkin)' })
   @ApiResponse({ status: 200, description: 'Updated booking product distribution state.' })
   async updateDistribution(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DistributeProductDto,
   ): Promise<BookingRecord> {
     return this.volunteersService.setProductDistributed(

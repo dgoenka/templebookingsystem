@@ -1,43 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=================================================="
-echo " Temple Garba Festival Booking System - Installer"
-echo "=================================================="
+echo "==> Temple Garba Booking System — installer"
+echo "==> Generating strong random secrets into .env (never commit .env)"
+cp -n .env.example .env
 
-# 1. Ensure .env exists without overwriting user customizations
-if [ ! -f .env ]; then
-  echo "[1/4] Creating .env from .env.example..."
-  cp .env.example .env
-else
-  echo "[1/4] Existing .env found; keeping it."
-fi
+JWT_SECRET="$(openssl rand -hex 32)"
+PG_PASSWORD="$(openssl rand -hex 20)"
+ADMIN_PASSWORD="$(openssl rand -base64 18 | tr -d '/+=\n')"
+VOLUNTEER_PASSWORD="$(openssl rand -base64 18 | tr -d '/+=\n')"
+SENIOR_PASSWORD="$(openssl rand -base64 18 | tr -d '/+=\n')"
 
-# 2. Check Node.js availability
-if ! command -v node >/dev/null 2>&1; then
-  echo "Error: Node.js (>=20) is required for local builds."
-  exit 1
-fi
+# Portable in-place edits (works with both GNU and BSD sed)
+set_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=" .env; then
+    sed -i.bak "s|^${key}=.*|${key}=${value}|" .env
+  else
+    echo "${key}=${value}" >> .env
+  fi
+  rm -f .env.bak
+}
 
-echo "[2/4] Installing workspace dependencies..."
-npm install
+set_env POSTGRES_PASSWORD "$PG_PASSWORD"
+set_env AUTH_JWT_SECRET "$JWT_SECRET"
+set_env SEED_ADMIN_PASSWORD "$ADMIN_PASSWORD"
+set_env SEED_VOLUNTEER_PASSWORD "$VOLUNTEER_PASSWORD"
+set_env SEED_SENIOR_VOLUNTEER_PASSWORD "$SENIOR_PASSWORD"
+# First-boot provisioning (admin/volunteer accounts) is explicit in production.
+set_env SEED_ENABLED "true"
 
-echo "[3/4] Building @garba/shared, @garba/api, and @garba/web..."
-npm run build
+echo "==> .env created with generated secrets."
+echo "    SEED_ADMIN_EMAIL=admin@templeevents.local"
+echo "    SEED_ADMIN_PASSWORD=${ADMIN_PASSWORD}"
+echo "    (store this somewhere safe, then set SEED_ENABLED=false and rotate)"
+echo
+echo "==> Building and starting containers..."
+docker compose up -d --build
 
-echo "[4/4] Running @garba/shared unit tests..."
-npm run test:shared
-
-echo ""
-echo "Build & tests succeeded!"
-if command -v docker >/dev/null 2>&1 && command -v docker-compose >/dev/null 2>&1; then
-  echo "To start the full containerized stack (PostgreSQL + NestJS API + React MUI Web):"
-  echo "  docker-compose up --build -d"
-  echo "Then open:"
-  echo "  Web App:      http://localhost:8080"
-  echo "  Swagger Docs: http://localhost:3001/api/docs"
-else
-  echo "To run locally (requires PostgreSQL running on localhost:5432):"
-  echo "  npm run dev:api   (in terminal 1)"
-  echo "  npm run dev:web   (in terminal 2)"
-fi
+echo
+echo "==> Done."
+echo "    Web:   http://localhost:8080"
+echo "    Admin: http://localhost:8081 (admin@templeevents.local / password above)"
+echo "    API:   http://localhost:3001/api/health"

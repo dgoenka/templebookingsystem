@@ -27,7 +27,9 @@ RUN npm install --omit=dev --workspace=@garba/shared --workspace=@garba/api
 COPY --from=builder /app/packages/shared/dist packages/shared/dist
 COPY --from=builder /app/apps/api/dist apps/api/dist
 
-RUN mkdir -p /app/storage
+RUN mkdir -p /app/storage && chown -R node:node /app
+
+USER node
 
 EXPOSE 3001
 CMD ["node", "apps/api/dist/main.js"]

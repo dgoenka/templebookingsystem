@@ -35,13 +35,19 @@ import {
   type BookingRecord,
   type FestivalPricingConfig,
 } from '@garba/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
-import { QrScannerDialog } from '../components/molecules/QrScannerDialog';
 import { ConfirmationReceipt } from '../components/organisms/ConfirmationReceipt';
 import { apiClient } from '../services/api';
 import { hasMeaningfulBookingProgress, loadBookingProgress } from '../utils/bookingProgress';
+
+// QR decoding loads only when a visitor actually opens the scanner.
+const QrScannerDialog = lazy(() =>
+  import('../components/molecules/QrScannerDialog').then((m) => ({
+    default: m.QrScannerDialog,
+  })),
+);
 
 const MAX_SYNOPSIS_LENGTH = 210;
 
@@ -127,12 +133,17 @@ export function HomePage() {
   const [drawerDragY, setDrawerDragY] = useState(0);
   const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
   const dragStartYRef = useRef<number | null>(null);
-  const touchStartXRef = useRef<number | null>(null);
+  // Carousel swipe: live drag offset (px) + pointer start, so slides follow
+  // the finger/mouse and snap on release instead of swapping on touch-end.
+  const [galleryDragOffset, setGalleryDragOffset] = useState(0);
+  const galleryDragStartRef = useRef<{ x: number; pointerId: number } | null>(null);
+  const galleryViewportRef = useRef<HTMLDivElement | null>(null);
 
   const openReadMore = (ev: FestivalPricingConfig) => {
     setDrawerDragY(0);
     setIsDraggingDrawer(false);
     setGallerySlide(0);
+    setGalleryDragOffset(0);
     setReadMoreEvent(ev);
     setReadMoreOpen(true);
   };
@@ -174,7 +185,8 @@ export function HomePage() {
     let active = true;
     (async () => {
       try {
-        const list = await apiClient.listPublishedEvents();
+        // Server-side locale projection keeps payloads small and localized.
+        const list = await apiClient.listPublishedEvents(i18n.language);
         if (active) setEvents(list);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : t('home.loadError'));
@@ -185,7 +197,8 @@ export function HomePage() {
     return () => {
       active = false;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i18n.language]);
 
   const performLookup = async (code: string) => {
     if (!code.trim()) return;
@@ -444,6 +457,8 @@ export function HomePage() {
                     component="img"
                     image={ev.heroImageUrl}
                     alt={ev.festivalName}
+                    loading="lazy"
+                    decoding="async"
                     sx={{
                       height: { xs: 195, sm: 280, md: 320 },
                       objectFit: 'cover',
@@ -659,21 +674,41 @@ export function HomePage() {
             {modalGallery.length > 0 && (
               <Box sx={{ width: '100%', maxWidth: 440, mx: 'auto' }}>
                 <Box
-                  onTouchStart={(e) => {
-                    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+                  ref={galleryViewportRef}
+                  role="region"
+                  aria-roledescription="carousel"
+                  aria-label={`${readMoreEvent.festivalName} photos`}
+                  onPointerDown={(e) => {
+                    if (modalGallery.length <= 1) return;
+                    // Arrows/buttons handle their own clicks.
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    galleryDragStartRef.current = { x: e.clientX, pointerId: e.pointerId };
+                    e.currentTarget.setPointerCapture(e.pointerId);
                   }}
-                  onTouchEnd={(e) => {
-                    if (touchStartXRef.current === null || modalGallery.length <= 1) return;
-                    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-                    const diff = touchStartXRef.current - endX;
-                    touchStartXRef.current = null;
-                    if (Math.abs(diff) > 35) {
-                      setGallerySlide((prev) =>
-                        diff > 0
-                          ? (prev + 1) % modalGallery.length
-                          : (prev - 1 + modalGallery.length) % modalGallery.length,
+                  onPointerMove={(e) => {
+                    const start = galleryDragStartRef.current;
+                    if (!start || start.pointerId !== e.pointerId) return;
+                    setGalleryDragOffset(e.clientX - start.x);
+                  }}
+                  onPointerUp={(e) => {
+                    const start = galleryDragStartRef.current;
+                    galleryDragStartRef.current = null;
+                    if (!start || start.pointerId !== e.pointerId) return;
+                    const delta = e.clientX - start.x;
+                    const width = galleryViewportRef.current?.clientWidth ?? 300;
+                    const threshold = Math.max(36, width * 0.15);
+                    setGalleryDragOffset(0);
+                    if (delta <= -threshold) {
+                      setGallerySlide((prev) => (prev + 1) % modalGallery.length);
+                    } else if (delta >= threshold) {
+                      setGallerySlide(
+                        (prev) => (prev - 1 + modalGallery.length) % modalGallery.length,
                       );
                     }
+                  }}
+                  onPointerCancel={() => {
+                    galleryDragStartRef.current = null;
+                    setGalleryDragOffset(0);
                   }}
                   sx={{
                     position: 'relative',
@@ -683,19 +718,47 @@ export function HomePage() {
                     overflow: 'hidden',
                     border: '1px solid',
                     borderColor: 'divider',
+                    // Horizontal drags drive the carousel; vertical pans
+                    // (incl. bottom-drawer drag-to-close) keep working.
+                    touchAction: 'pan-y',
+                    cursor: modalGallery.length > 1 ? 'grab' : 'default',
+                    userSelect: 'none',
+                    '&:active': { cursor: 'grabbing' },
                   }}
                 >
+                  {/* Sliding track: every slide is one viewport wide, so the
+                      active slide is always exactly centered in the frame. */}
                   <Box
-                    component="img"
-                    src={modalGallery[safeSlideIndex]}
-                    alt={`${readMoreEvent.festivalName} highlight ${safeSlideIndex + 1}`}
                     sx={{
+                      display: 'flex',
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover',
-                      display: 'block',
+                      transform: `translateX(calc(${-100 * safeSlideIndex}% + ${galleryDragOffset}px))`,
+                      transition:
+                        galleryDragStartRef.current !== null
+                          ? 'none'
+                          : 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      willChange: 'transform',
                     }}
-                  />
+                  >
+                    {modalGallery.map((src, idx) => (
+                      <Box
+                        key={`${src}-${idx}`}
+                        component="img"
+                        src={src}
+                        alt={`${readMoreEvent.festivalName} highlight ${idx + 1}`}
+                        draggable={false}
+                        sx={{
+                          flexShrink: 0,
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                          pointerEvents: 'none',
+                        }}
+                      />
+                    ))}
+                  </Box>
                   {modalGallery.length > 1 && (
                     <>
                       <IconButton
@@ -926,15 +989,19 @@ export function HomePage() {
           </Dialog>
         );
       })()}
-      <QrScannerDialog
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onScan={(code) => {
-          setLookupCode(code);
-          setScannerOpen(false);
-          void performLookup(code);
-        }}
-      />
+      {scannerOpen && (
+        <Suspense fallback={null}>
+          <QrScannerDialog
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onScan={(code) => {
+              setLookupCode(code);
+              setScannerOpen(false);
+              void performLookup(code);
+            }}
+          />
+        </Suspense>
+      )}
     </Stack>
   );
 }

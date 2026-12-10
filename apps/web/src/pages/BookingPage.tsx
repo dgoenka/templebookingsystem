@@ -35,7 +35,11 @@ export function BookingPage() {
     (async () => {
       try {
         setLoading(true);
-        const cfg = slug ? await apiClient.getEvent(slug) : await apiClient.getConfig();
+        // Server-side locale projection: payload arrives already localized
+        // (and without the full translations map) for the active language.
+        const cfg = slug
+          ? await apiClient.getEvent(slug, i18n.language)
+          : await apiClient.getConfig(i18n.language);
         if (active) setConfig(cfg);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Configuration unavailable');
@@ -46,7 +50,7 @@ export function BookingPage() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, i18n.language]);
 
   const localizedConfig = useMemo(
     () => (config ? resolveLocalizedEventConfig(config, i18n.language) : null),
@@ -94,7 +98,11 @@ export function BookingPage() {
           onBookAnother={() => setConfirmedBooking(null)}
         />
       ) : (
-        <BookingConfigurator config={localizedConfig} onBookingConfirmed={setConfirmedBooking} />
+        <BookingConfigurator
+          key={localizedConfig.id}
+          config={localizedConfig}
+          onBookingConfirmed={setConfirmedBooking}
+        />
       )}
     </Stack>
   );
