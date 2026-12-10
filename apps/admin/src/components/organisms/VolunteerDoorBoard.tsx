@@ -463,7 +463,7 @@ export function VolunteerDoorBoard({
                       <Box sx={{ mt: { xs: 0, md: 0.5 } }}>
                         <StatusChip status={booking.status} />
                       </Box>
-                      {isAdmin && (
+                      {isAdmin && booking.paymentMethod !== 'COUNTER_RESERVED' && (
                         <Box sx={{ mt: { xs: 0, md: 0.5 } }}>
                           <Typography variant="caption" color="text.secondary" display="block">
                             Mode: {PAYMENT_MODE_LABELS[booking.paymentMethod] ?? booking.paymentMethod}
