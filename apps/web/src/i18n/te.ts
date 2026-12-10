@@ -127,7 +127,7 @@ export const teTranslations = {
     printPass: 'పాస్ ప్రింట్ / సేవ్',
     bookAnother: 'మరొక బుకింగ్ చేయండి',
     lookupTitle: 'ఉన్న బుకింగ్ కనుగొనండి',
-    lookupPlaceholder: 'కోడ్ నమోదు చేయండి (ఉదా. GRB-1001A)',
+    lookupPlaceholder: 'బుకింగ్ కోడ్',
     lookupButton: 'కనుగొనండి',
     statusPaid: 'చెల్లించబడింది',
     statusPending: 'కౌంటర్‌లో చెల్లించండి',

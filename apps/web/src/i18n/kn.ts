@@ -127,7 +127,7 @@ export const knTranslations = {
     printPass: 'ಪಾಸ್ ಪ್ರಿಂಟ್ / ಉಳಿಸಿ',
     bookAnother: 'ಮತ್ತೊಂದು ಬುಕಿಂಗ್ ಮಾಡಿ',
     lookupTitle: 'ಇರುವ ಬುಕಿಂಗ್ ಹುಡುಕಿ',
-    lookupPlaceholder: 'ಕೋಡ್ ನಮೂದಿಸಿ (ಉದಾ. GRB-1001A)',
+    lookupPlaceholder: 'ಬುಕಿಂಗ್ ಕೋಡ್',
     lookupButton: 'ಹುಡುಕಿ',
     statusPaid: 'ಪಾವತಿಸಲಾಗಿದೆ',
     statusPending: 'ಕೌಂಟರ್‌ನಲ್ಲಿ ಪಾವತಿಸಿ',

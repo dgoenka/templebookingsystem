@@ -129,7 +129,7 @@ export const hiTranslations = {
     printPass: 'पास प्रिंट / सहेजें',
     bookAnother: 'एक और बुकिंग करें',
     lookupTitle: 'मौजूदा बुकिंग खोजें',
-    lookupPlaceholder: 'कोड दर्ज करें (जैसे GRB-1001A)',
+    lookupPlaceholder: 'बुकिंग कोड',
     lookupButton: 'खोजें',
     statusPaid: 'भुगतान पूर्ण',
     statusPending: 'काउंटर पर भुगतान',

@@ -127,7 +127,7 @@ export const mlTranslations = {
     printPass: 'പാസ് പ്രിന്റ് / സേവ്',
     bookAnother: 'മറ്റൊരു ബുക്കിംഗ് നടത്തുക',
     lookupTitle: 'നിലവിലുള്ള ബുക്കിംഗ് കണ്ടെത്തുക',
-    lookupPlaceholder: 'കോഡ് നൽകുക (ഉദാ. GRB-1001A)',
+    lookupPlaceholder: 'ബുക്കിംഗ് കോഡ്',
     lookupButton: 'കണ്ടെത്തുക',
     statusPaid: 'അടച്ചത്',
     statusPending: 'കൗണ്ടറിൽ അടയ്ക്കുക',

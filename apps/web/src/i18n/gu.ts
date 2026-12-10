@@ -127,7 +127,7 @@ export const guTranslations = {
     printPass: 'પાસ પ્રિન્ટ / સાચવો',
     bookAnother: 'બીજું બુકિંગ કરો',
     lookupTitle: 'હાલનું બુકિંગ શોધો',
-    lookupPlaceholder: 'કોડ દાખલ કરો (દા.ત. GRB-1001A)',
+    lookupPlaceholder: 'બુકિંગ કોડ',
     lookupButton: 'શોધો',
     statusPaid: 'ચૂકવાયેલ',
     statusPending: 'કાઉન્ટર પર ચૂકવો',

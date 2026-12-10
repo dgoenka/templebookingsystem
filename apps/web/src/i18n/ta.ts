@@ -127,7 +127,7 @@ export const taTranslations = {
     printPass: 'பாஸ் அச்சிடு / சேமி',
     bookAnother: 'மற்றொரு முன்பதிவு செய்க',
     lookupTitle: 'உள்ள முன்பதிவைக் கண்டறி',
-    lookupPlaceholder: 'குறியீட்டை உள்ளிடவும் (எ.கா. GRB-1001A)',
+    lookupPlaceholder: 'முன்பதிவு குறியீடு',
     lookupButton: 'தேடு',
     statusPaid: 'செலுத்தப்பட்டது',
     statusPending: 'கவுண்டரில் செலுத்தவும்',

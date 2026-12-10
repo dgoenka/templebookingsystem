@@ -129,7 +129,7 @@ export const enTranslations = {
     printPass: 'Print / Save Pass',
     bookAnother: 'Make Another Booking',
     lookupTitle: 'Find Existing Booking',
-    lookupPlaceholder: 'Enter code (e.g. GRB-1001A)',
+    lookupPlaceholder: 'Booking code',
     lookupButton: 'Find',
     statusPaid: 'PAID',
     statusPending: 'PAY AT COUNTER',

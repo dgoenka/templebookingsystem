@@ -1,7 +1,6 @@
 import {
   AppBar,
   Box,
-  Chip,
   Container,
   Divider,
   Drawer,
@@ -10,13 +9,10 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Menu,
-  MenuItem,
   Toolbar,
   Typography,
 } from '@mui/material';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import GroupIcon from '@mui/icons-material/Group';
 import HowToRegIcon from '@mui/icons-material/HowToReg';
@@ -35,10 +31,8 @@ export function StaffNavbar() {
   const { user, can, logout } = useAuth();
   const location = useLocation();
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
-  const [userAnchor, setUserAnchor] = useState<HTMLElement | null>(null);
 
   const closeNavDrawer = () => setNavDrawerOpen(false);
-  const closeUserMenu = () => setUserAnchor(null);
 
   return (
     <AppBar position="sticky" elevation={2} color="primary" sx={{ width: '100%' }}>
@@ -172,6 +166,22 @@ export function StaffNavbar() {
                       <ListItemText primary="Organizer Config" />
                     </ListItemButton>
                   )}
+                  {user && (
+                    <>
+                      <Divider sx={{ my: 1 }} />
+                      <ListItemButton
+                        onClick={() => {
+                          closeNavDrawer();
+                          logout();
+                        }}
+                      >
+                        <ListItemIcon sx={{ minWidth: 40 }}>
+                          <LogoutIcon />
+                        </ListItemIcon>
+                        <ListItemText primary="Sign Out" />
+                      </ListItemButton>
+                    </>
+                  )}
                 </List>
               </Box>
             </Drawer>
@@ -195,61 +205,6 @@ export function StaffNavbar() {
             </Box>
           </Box>
 
-          {/* Right: Username account menu */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-            {user && (
-              <>
-                <Chip
-                  size="small"
-                  clickable
-                  label={user.username}
-                  deleteIcon={<ArrowDropDownIcon sx={{ color: '#FFF !important' }} />}
-                  onDelete={(e) => setUserAnchor(e.currentTarget as HTMLElement)}
-                  onClick={(e) => setUserAnchor(e.currentTarget)}
-                  sx={{
-                    bgcolor: 'rgba(255,255,255,0.18)',
-                    color: '#FFF',
-                    maxWidth: { xs: 110, sm: 220 },
-                    fontSize: { xs: '0.72rem', sm: '0.8125rem' },
-                    '& .MuiChip-label': {
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    },
-                    '&:hover': { bgcolor: 'rgba(255,255,255,0.28)' },
-                  }}
-                />
-                <Menu
-                  anchorEl={userAnchor}
-                  open={Boolean(userAnchor)}
-                  onClose={closeUserMenu}
-                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                >
-                  <Box sx={{ px: 2, py: 1, maxWidth: 260 }}>
-                    <Typography variant="subtitle2" fontWeight={700} noWrap title={user.username}>
-                      {user.username}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block" noWrap>
-                      Role: {user.role}
-                    </Typography>
-                  </Box>
-                  <Divider />
-                  <MenuItem
-                    onClick={() => {
-                      closeUserMenu();
-                      logout();
-                    }}
-                  >
-                    <ListItemIcon>
-                      <LogoutIcon fontSize="small" />
-                    </ListItemIcon>
-                    <ListItemText>Sign Out</ListItemText>
-                  </MenuItem>
-                </Menu>
-              </>
-            )}
-          </Box>
         </Toolbar>
       </Container>
     </AppBar>

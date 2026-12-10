@@ -283,6 +283,7 @@ export function HomePage() {
                 size="small"
                 fullWidth
                 placeholder={t('confirmation.lookupPlaceholder')}
+                inputProps={{ 'aria-label': t('confirmation.lookupPlaceholder') }}
                 value={lookupCode}
                 onChange={(e) => setLookupCode(e.target.value)}
                 sx={{
@@ -672,7 +673,14 @@ export function HomePage() {
               />
             </Stack>
             {modalGallery.length > 0 && (
-              <Box sx={{ width: '100%', maxWidth: 440, mx: 'auto' }}>
+              <Box
+                sx={{
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'center',
+                }}
+              >
+               <Box sx={{ width: 'min(440px, 100%)' }}>
                 <Box
                   ref={galleryViewportRef}
                   role="region"
@@ -843,6 +851,7 @@ export function HomePage() {
                     ))}
                   </Stack>
                 )}
+               </Box>
               </Box>
             )}
             {(readMoreEvent.description ?? '').split(/\n\s*\n/).map((para, idx) => (

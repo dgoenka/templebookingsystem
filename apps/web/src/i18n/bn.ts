@@ -127,7 +127,7 @@ export const bnTranslations = {
     printPass: 'পাস প্রিন্ট / সংরক্ষণ করুন',
     bookAnother: 'আরেকটি বুকিং করুন',
     lookupTitle: 'বিদ্যমান বুকিং খুঁজুন',
-    lookupPlaceholder: 'কোড লিখুন (যেমন GRB-1001A)',
+    lookupPlaceholder: 'বুকিং কোড',
     lookupButton: 'খুঁজুন',
     statusPaid: 'পরিশোধিত',
     statusPending: 'কাউন্টারে পরিশোধ',
