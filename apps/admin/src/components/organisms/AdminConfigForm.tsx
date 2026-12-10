@@ -1,5 +1,6 @@
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Card,
@@ -53,6 +54,35 @@ function slugifyTitle(title: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
+
+const CURRENCY_OPTIONS: { code: string; label: string }[] = (() => {
+  const priority = ['USD', 'INR', 'CAD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED', 'NZD', 'JPY'];
+  let allCodes: string[] = priority;
+  try {
+    const intlCodes = (
+      Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+    ).supportedValuesOf?.('currency');
+    if (intlCodes && intlCodes.length > 0) {
+      const rest = intlCodes.filter((c) => !priority.includes(c));
+      allCodes = [...priority, ...rest];
+    }
+  } catch {
+    // Fallback to priority list
+  }
+  let displayNames: Intl.DisplayNames | null = null;
+  try {
+    displayNames = new Intl.DisplayNames(['en'], { type: 'currency' });
+  } catch {
+    displayNames = null;
+  }
+  return allCodes.map((code) => {
+    const name = displayNames?.of(code);
+    return {
+      code,
+      label: name && name !== code ? `${code} — ${name}` : code,
+    };
+  });
+})();
 
 /**
  * Organism allowing Admin users to configure all ticket prices, age thresholds,
@@ -341,7 +371,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
             </Tabs>
 
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={{ xs: 12, sm: 5 }}>
                 <TextField
                   fullWidth
                   label={`Event Name (${activeLocale.toUpperCase()})`}
@@ -390,14 +420,27 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   }}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 2 }}>
-                <TextField
-                  fullWidth
-                  label="Currency Code"
-                  value={form.currency}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))
+              <Grid size={{ xs: 12, sm: 3 }}>
+                <Autocomplete
+                  disableClearable
+                  autoHighlight
+                  options={CURRENCY_OPTIONS}
+                  value={
+                    CURRENCY_OPTIONS.find((c) => c.code === form.currency) ?? {
+                      code: form.currency || 'USD',
+                      label: form.currency || 'USD',
+                    }
                   }
+                  getOptionLabel={(opt) => opt.label}
+                  isOptionEqualToValue={(opt, val) => opt.code === val.code}
+                  onChange={(_, val) => {
+                    if (val) {
+                      setForm((p) => ({ ...p, currency: val.code }));
+                    }
+                  }}
+                  renderInput={(params) => (
+                    <TextField {...params} fullWidth label="Currency Code" placeholder="Search currency..." />
+                  )}
                 />
               </Grid>
 
