@@ -18,6 +18,7 @@ import {
   MenuItem,
   Select,
   Stack,
+  Switch,
   Tab,
   Tabs,
   TextField,
@@ -252,9 +253,9 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
         <Card>
           <CardContent sx={{ p: 3 }}>
             <Stack
-              direction={{ xs: 'column', sm: 'row' }}
+              direction={{ xs: 'column', md: 'row' }}
               justifyContent="space-between"
-              alignItems={{ xs: 'stretch', sm: 'center' }}
+              alignItems={{ xs: 'stretch', md: 'center' }}
               spacing={2}
               mb={2}
             >
@@ -264,25 +265,67 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   Define event copy per language. Blank fields fall back to the Default Fallback Language.
                 </Typography>
               </Box>
-              <FormControl size="small" sx={{ minWidth: 210 }}>
-                <InputLabel>Default Fallback Language</InputLabel>
-                <Select
-                  label="Default Fallback Language"
-                  value={defaultLocale}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      defaultLocale: e.target.value as SupportedLocale,
-                    }))
-                  }
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1.5}
+                alignItems={{ xs: 'stretch', sm: 'center' }}
+              >
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    px: 1.5,
+                    py: 0.5,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: form.isPublished !== false ? 'success.main' : 'divider',
+                    bgcolor:
+                      form.isPublished !== false
+                        ? 'rgba(27, 122, 67, 0.08)'
+                        : 'action.hover',
+                  }}
                 >
-                  {SUPPORTED_LOCALES.map((loc) => (
-                    <MenuItem key={loc.code} value={loc.code}>
-                      {loc.nativeName} ({loc.englishName})
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        color="success"
+                        checked={form.isPublished !== false}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, isPublished: e.target.checked }))
+                        }
+                        sx={{ transform: 'scale(1.15)', mr: 0.5 }}
+                      />
+                    }
+                    label={
+                      <Typography variant="subtitle2" fontWeight={700}>
+                        Published on Homepage
+                      </Typography>
+                    }
+                    sx={{ m: 0, width: '100%', justifyContent: 'space-between' }}
+                    labelPlacement="start"
+                  />
+                </Box>
+                <FormControl size="small" sx={{ minWidth: 210 }}>
+                  <InputLabel>Default Fallback Language</InputLabel>
+                  <Select
+                    label="Default Fallback Language"
+                    value={defaultLocale}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        defaultLocale: e.target.value as SupportedLocale,
+                      }))
+                    }
+                  >
+                    {SUPPORTED_LOCALES.map((loc) => (
+                      <MenuItem key={loc.code} value={loc.code}>
+                        {loc.nativeName} ({loc.englishName})
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Stack>
             </Stack>
 
             <Tabs
@@ -358,7 +401,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label={`Tagline (${activeLocale.toUpperCase()})`}
@@ -384,7 +427,7 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   }}
                 />
               </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   fullWidth
                   label={`Short Card Badge (${activeLocale.toUpperCase()})`}
@@ -412,17 +455,6 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                       },
                     }));
                   }}
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={form.isPublished !== false}
-                      onChange={(e) => setForm((p) => ({ ...p, isPublished: e.target.checked }))}
-                    />
-                  }
-                  label="Published on Homepage"
                 />
               </Grid>
 
