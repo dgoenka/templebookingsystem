@@ -1,4 +1,13 @@
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  FormControlLabel,
+  Stack,
+  Switch,
+  Typography,
+} from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import type { FestivalPricingConfig } from '@garba/shared';
 import { useEffect, useState } from 'react';
@@ -69,6 +78,13 @@ export function AdminEventEditPage() {
   );
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);
+  const [isPublished, setIsPublished] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (config) {
+      setIsPublished(config.isPublished !== false);
+    }
+  }, [config]);
 
   useEffect(() => {
     if (isNew || !id) {
@@ -142,12 +158,59 @@ export function AdminEventEditPage() {
         >
           Back to Events
         </Button>
-        <Typography variant="h4" component="h1">
-          {isNew ? 'Create New Event' : `Configure: ${config.festivalName}`}
-        </Typography>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            alignItems: { xs: 'stretch', sm: 'center' },
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Typography variant="h4" component="h1">
+            {isNew ? 'Create New Event' : `Configure: ${config.festivalName}`}
+          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              px: 2,
+              py: 0.75,
+              borderRadius: 1,
+              border: '1px solid',
+              borderColor: isPublished ? 'success.main' : 'divider',
+              bgcolor: isPublished ? 'rgba(27, 122, 67, 0.08)' : 'action.hover',
+              flexShrink: 0,
+            }}
+          >
+            <FormControlLabel
+              control={
+                <Switch
+                  color="success"
+                  checked={isPublished}
+                  onChange={(e) => setIsPublished(e.target.checked)}
+                  sx={{ transform: 'scale(1.15)', mr: 0.5 }}
+                />
+              }
+              label={
+                <Typography variant="subtitle2" fontWeight={700}>
+                  Published on Homepage
+                </Typography>
+              }
+              sx={{ m: 0, width: '100%', justifyContent: 'space-between', gap: 1.5 }}
+              labelPlacement="start"
+            />
+          </Box>
+        </Box>
       </Box>
 
-      <AdminConfigForm key={config.id} config={config} onSave={handleSave} />
+      <AdminConfigForm
+        key={config.id}
+        config={config}
+        isPublished={isPublished}
+        onSave={handleSave}
+      />
     </Stack>
   );
 }

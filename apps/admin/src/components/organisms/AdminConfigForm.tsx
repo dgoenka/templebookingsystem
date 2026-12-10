@@ -19,7 +19,6 @@ import {
   MenuItem,
   Select,
   Stack,
-  Switch,
   Tab,
   Tabs,
   TextField,
@@ -44,6 +43,7 @@ import { staffApi } from '../../services/staffApi';
 
 export interface AdminConfigFormProps {
   config: FestivalPricingConfig;
+  isPublished?: boolean;
   onSave: (updated: Partial<FestivalPricingConfig>) => Promise<void>;
 }
 
@@ -88,7 +88,7 @@ const CURRENCY_OPTIONS: { code: string; label: string }[] = (() => {
  * Organism allowing Admin users to configure all ticket prices, age thresholds,
  * currency, and active festival nights dynamically.
  */
-export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
+export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigFormProps) {
   const [form, setForm] = useState<FestivalPricingConfig>(() => ({
     ...config,
     slug: config.slug || slugifyTitle(config.festivalName),
@@ -261,7 +261,11 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
     try {
       setSaving(true);
       const finalSlug = slugifyTitle(form.slug?.trim() || form.festivalName);
-      const payload = { ...form, slug: finalSlug };
+      const payload = {
+        ...form,
+        slug: finalSlug,
+        ...(isPublished !== undefined ? { isPublished } : {}),
+      };
       setForm(payload);
       await onSave(payload);
       setSavedBanner(true);
@@ -283,9 +287,9 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
         <Card>
           <CardContent sx={{ p: 3 }}>
             <Stack
-              direction={{ xs: 'column', md: 'row' }}
+              direction={{ xs: 'column', sm: 'row' }}
               justifyContent="space-between"
-              alignItems={{ xs: 'stretch', md: 'center' }}
+              alignItems={{ xs: 'stretch', sm: 'center' }}
               spacing={2}
               mb={2}
             >
@@ -295,67 +299,25 @@ export function AdminConfigForm({ config, onSave }: AdminConfigFormProps) {
                   Define event copy per language. Blank fields fall back to the Default Fallback Language.
                 </Typography>
               </Box>
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={1.5}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-              >
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    px: 1.5,
-                    py: 0.5,
-                    borderRadius: 1,
-                    border: '1px solid',
-                    borderColor: form.isPublished !== false ? 'success.main' : 'divider',
-                    bgcolor:
-                      form.isPublished !== false
-                        ? 'rgba(27, 122, 67, 0.08)'
-                        : 'action.hover',
-                  }}
+              <FormControl size="small" sx={{ minWidth: 210 }}>
+                <InputLabel>Default Fallback Language</InputLabel>
+                <Select
+                  label="Default Fallback Language"
+                  value={defaultLocale}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      defaultLocale: e.target.value as SupportedLocale,
+                    }))
+                  }
                 >
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        color="success"
-                        checked={form.isPublished !== false}
-                        onChange={(e) =>
-                          setForm((p) => ({ ...p, isPublished: e.target.checked }))
-                        }
-                        sx={{ transform: 'scale(1.15)', mr: 0.5 }}
-                      />
-                    }
-                    label={
-                      <Typography variant="subtitle2" fontWeight={700}>
-                        Published on Homepage
-                      </Typography>
-                    }
-                    sx={{ m: 0, width: '100%', justifyContent: 'space-between' }}
-                    labelPlacement="start"
-                  />
-                </Box>
-                <FormControl size="small" sx={{ minWidth: 210 }}>
-                  <InputLabel>Default Fallback Language</InputLabel>
-                  <Select
-                    label="Default Fallback Language"
-                    value={defaultLocale}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        defaultLocale: e.target.value as SupportedLocale,
-                      }))
-                    }
-                  >
-                    {SUPPORTED_LOCALES.map((loc) => (
-                      <MenuItem key={loc.code} value={loc.code}>
-                        {loc.nativeName} ({loc.englishName})
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Stack>
+                  {SUPPORTED_LOCALES.map((loc) => (
+                    <MenuItem key={loc.code} value={loc.code}>
+                      {loc.nativeName} ({loc.englishName})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
             </Stack>
 
             <Tabs
