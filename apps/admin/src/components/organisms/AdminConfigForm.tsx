@@ -55,6 +55,31 @@ function slugifyTitle(title: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function validateSlug(slug: string): string | null {
+  if (!slug.trim()) {
+    return 'URL slug is required.';
+  }
+  if (/[A-Z]/.test(slug)) {
+    return 'Use lowercase letters only (a-z).';
+  }
+  if (/\s/.test(slug)) {
+    return 'Spaces are not allowed; use hyphens (-) between words.';
+  }
+  if (/[^a-z0-9-]/.test(slug)) {
+    return 'Only lowercase letters, numbers, and hyphens (-) are allowed.';
+  }
+  if (/^-|-$/.test(slug)) {
+    return 'URL slug cannot start or end with a hyphen.';
+  }
+  if (/--/.test(slug)) {
+    return 'Avoid consecutive hyphens (--).';
+  }
+  if (slug.length < 2) {
+    return 'URL slug must be at least 2 characters.';
+  }
+  return null;
+}
+
 const CURRENCY_OPTIONS: { code: string; label: string }[] = (() => {
   const priority = ['USD', 'INR', 'CAD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED', 'NZD', 'JPY'];
   let allCodes: string[] = priority;
@@ -258,9 +283,14 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
     e.preventDefault();
     setError(null);
     setSavedBanner(false);
+    const currentSlugError = validateSlug(form.slug ?? '');
+    if (currentSlugError) {
+      setError(`Invalid URL Slug: ${currentSlugError}`);
+      return;
+    }
     try {
       setSaving(true);
-      const finalSlug = slugifyTitle(form.slug?.trim() || form.festivalName);
+      const finalSlug = (form.slug ?? '').trim();
       const payload = {
         ...form,
         slug: finalSlug,
@@ -365,22 +395,26 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
-                <TextField
-                  fullWidth
-                  label="URL Slug"
-                  helperText={slugAutoSync ? 'Auto-generated from Event Name' : 'Custom slug'}
-                  value={form.slug ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (!val.trim()) {
-                      setSlugAutoSync(true);
-                      setForm((p) => ({ ...p, slug: slugifyTitle(p.festivalName) }));
-                    } else {
-                      setSlugAutoSync(false);
-                      setForm((p) => ({ ...p, slug: val }));
-                    }
-                  }}
-                />
+                {(() => {
+                  const slugError = validateSlug(form.slug ?? '');
+                  return (
+                    <TextField
+                      fullWidth
+                      label="URL Slug"
+                      error={Boolean(slugError)}
+                      helperText={
+                        slugError ??
+                        (slugAutoSync ? 'Auto-generated from Event Name' : 'Custom slug')
+                      }
+                      value={form.slug ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSlugAutoSync(false);
+                        setForm((p) => ({ ...p, slug: val }));
+                      }}
+                    />
+                  );
+                })()}
               </Grid>
               <Grid size={{ xs: 12, sm: 3 }}>
                 <Autocomplete
