@@ -464,6 +464,10 @@ export function VolunteerDoorBoard({
                         },
                       })}
                     >
+                      <PriceTag
+                        amount={booking.pricing.totalAmount}
+                        currency={booking.pricing.currency}
+                      />
                       <Typography
                         variant="caption"
                         color="text.secondary"
@@ -471,10 +475,6 @@ export function VolunteerDoorBoard({
                       >
                         Total
                       </Typography>
-                      <PriceTag
-                        amount={booking.pricing.totalAmount}
-                        currency={booking.pricing.currency}
-                      />
                     </TableCell>
                     <TableCell
                       align="right"
