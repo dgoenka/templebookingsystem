@@ -735,24 +735,71 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       : t('booking.selectCounts');
 
   const resumeAlert = resumedNotice ? (
-    <Alert
-      severity="info"
-      action={
-        <Button color="inherit" size="small" startIcon={<RestartAltIcon />} onClick={handleReset}>
+    <Alert severity="info">
+      <Stack spacing={1} alignItems="flex-start">
+        <Typography variant="body2">{t('booking.resumedProgress')}</Typography>
+        <Button
+          color="inherit"
+          size="small"
+          variant="outlined"
+          startIcon={<RestartAltIcon />}
+          onClick={handleReset}
+        >
           {t('booking.startOver')}
         </Button>
-      }
-    >
-      {t('booking.resumedProgress', { event: config.festivalName })}
+      </Stack>
     </Alert>
   ) : null;
+
+  const renderMobileStepTabLabel = (stepNum: number, label: string, completed: boolean) => {
+    const isActive = activeStep === stepNum - 1;
+    return (
+      <Stack spacing={0.5} alignItems="center">
+        <Box
+          sx={{
+            width: 24,
+            height: 24,
+            borderRadius: '50%',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '0.75rem',
+            fontWeight: 700,
+            bgcolor: completed
+              ? 'success.main'
+              : isActive
+                ? 'primary.main'
+                : 'action.hover',
+            color: completed || isActive ? '#FFFFFF' : 'text.secondary',
+          }}
+        >
+          {completed ? <CheckCircleIcon sx={{ fontSize: 16 }} /> : stepNum}
+        </Box>
+        <Typography
+          variant="caption"
+          fontWeight={isActive ? 700 : 600}
+          sx={{ lineHeight: 1.2, textTransform: 'none' }}
+        >
+          {label}
+        </Typography>
+      </Stack>
+    );
+  };
 
   if (isMobile) {
     return (
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <Stack spacing={2.5}>
           {resumeAlert}
-          <Card variant="outlined">
+          <Card
+            variant="outlined"
+            sx={{
+              mx: -1.5,
+              borderRadius: 0,
+              borderLeft: 0,
+              borderRight: 0,
+            }}
+          >
             <Tabs
               value={activeStep}
               onChange={(_, next) => goToStep(next)}
@@ -761,20 +808,20 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
               textColor="primary"
             >
               <Tab
-                label={t('booking.tabPassDays')}
-                icon={activeStep > 0 ? <CheckCircleIcon fontSize="small" color="success" /> : undefined}
-                iconPosition="end"
-                sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
+                label={renderMobileStepTabLabel(1, t('booking.tabPassDays'), activeStep > 0)}
+                sx={{ minHeight: 60, py: 1, px: 0.5 }}
               />
               <Tab
-                label={t('booking.tabTickets')}
-                icon={activeStep > 1 && totalSelectedPasses > 0 ? <CheckCircleIcon fontSize="small" color="success" /> : undefined}
-                iconPosition="end"
-                sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
+                label={renderMobileStepTabLabel(
+                  2,
+                  t('booking.tabTickets'),
+                  activeStep > 1 && totalSelectedPasses > 0,
+                )}
+                sx={{ minHeight: 60, py: 1, px: 0.5 }}
               />
               <Tab
-                label={t('booking.tabPay')}
-                sx={{ minHeight: 48, fontSize: '0.8rem', px: 1 }}
+                label={renderMobileStepTabLabel(3, t('booking.tabPay'), false)}
+                sx={{ minHeight: 60, py: 1, px: 0.5 }}
               />
             </Tabs>
           </Card>
