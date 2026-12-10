@@ -739,7 +739,9 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       severity="info"
       sx={{
         py: 0.75,
-        '& .MuiAlert-message': { width: '100%', py: 0.5 },
+        alignItems: 'center',
+        '& .MuiAlert-icon': { py: 0, mr: 1.25, alignItems: 'center' },
+        '& .MuiAlert-message': { width: '100%', py: 0.25 },
       }}
     >
       <Box
