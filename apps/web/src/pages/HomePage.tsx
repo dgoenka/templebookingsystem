@@ -414,13 +414,6 @@ export function HomePage() {
                   },
                 }}
               />
-              {hasSavedProgress && (
-                <Chip
-                  label={t('home.savedProgress')}
-                  size="small"
-                  sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: '#FFF', fontWeight: 600 }}
-                />
-              )}
             </Stack>
           );
 
@@ -451,6 +444,23 @@ export function HomePage() {
                       objectFit: 'cover',
                     }}
                   />
+                  {hasSavedProgress && (
+                    <Chip
+                      label={t('home.savedProgress')}
+                      size="small"
+                      sx={{
+                        position: 'absolute',
+                        top: { xs: 12, sm: 16 },
+                        right: { xs: 12, sm: 16 },
+                        zIndex: 2,
+                        bgcolor: 'rgba(20, 6, 10, 0.72)',
+                        color: '#FFFFFF',
+                        border: '1px solid rgba(255, 255, 255, 0.32)',
+                        backdropFilter: 'blur(6px)',
+                        fontWeight: 600,
+                      }}
+                    />
+                  )}
                   <Box
                     sx={{
                       position: 'absolute',
