@@ -9,7 +9,9 @@ export interface PdfLine {
   bold?: boolean;
 }
 
-const LINES_PER_PAGE = 44;
+/** First baseline position (top) and lowest allowed baseline (bottom margin). */
+const PAGE_TOP = 750;
+const PAGE_BOTTOM = 54;
 
 /** Escapes a string for a PDF literal string and reduces it to printable ASCII. */
 function escapePdfText(text: string): string {
@@ -22,7 +24,7 @@ function escapePdfText(text: string): string {
 
 function pageStream(lines: PdfLine[]): Buffer {
   const commands: string[] = [];
-  let y = 750;
+  let y = PAGE_TOP;
   for (const line of lines) {
     const size = line.size ?? 11;
     const font = line.bold ? 'F2' : 'F1';
@@ -38,11 +40,23 @@ function pageStream(lines: PdfLine[]): Buffer {
  * Builds a PDF document from text lines (chunked into pages).
  */
 export function generateTextPdf(lines: PdfLine[]): Buffer {
+  // Height-aware pagination: a page holds lines while their baseline
+  // stays at or above the bottom margin. Fixed line-count chunking ran
+  // large-font lines off the bottom of the page.
   const pages: PdfLine[][] = [];
-  for (let i = 0; i < lines.length; i += LINES_PER_PAGE) {
-    pages.push(lines.slice(i, i + LINES_PER_PAGE));
+  let current: PdfLine[] = [];
+  let y = PAGE_TOP;
+  for (const line of lines) {
+    const size = line.size ?? 11;
+    if (current.length > 0 && y - size < PAGE_BOTTOM) {
+      pages.push(current);
+      current = [];
+      y = PAGE_TOP;
+    }
+    current.push(line);
+    y -= size + 6;
   }
-  if (pages.length === 0) pages.push([]);
+  if (current.length > 0 || pages.length === 0) pages.push(current);
 
   // Object layout: 1 catalog, 2 pages, then per page: page obj + content obj, fonts last.
   const objects: Buffer[] = [];

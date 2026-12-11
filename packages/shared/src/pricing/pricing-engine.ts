@@ -66,11 +66,15 @@ export function resolveLocalizedEventConfig(
 export function getLatestOpenedDay(days: FestivalDay[]): FestivalDay | undefined {
   const opened = (days ?? []).filter((d) => d && d.isOpenForCheckIn);
   if (opened.length === 0) return undefined;
-  return [...opened].sort((a, b) => {
-    const tA = a.openedAt ? Date.parse(a.openedAt) : 0;
-    const tB = b.openedAt ? Date.parse(b.openedAt) : 0;
-    return tA - tB;
-  })[opened.length - 1];
+  const openedAtMs = (value?: string): number => {
+    const t = value ? Date.parse(value) : 0;
+    // Unparseable timestamps sort as oldest (0); NaN would poison the
+    // comparator and could make a garbage-stamped day look "latest".
+    return Number.isFinite(t) ? t : 0;
+  };
+  return [...opened].sort((a, b) => openedAtMs(a.openedAt) - openedAtMs(b.openedAt))[
+    opened.length - 1
+  ];
 }
 
 /**
