@@ -95,8 +95,9 @@ export function LoginPage() {
               required
               fullWidth
               type="email"
+              name="email"
               label="Email Address"
-              autoComplete="email"
+              autoComplete="username"
               placeholder="admin@templeevents.local"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -105,6 +106,7 @@ export function LoginPage() {
               required
               fullWidth
               type="password"
+              name="password"
               label="Password"
               autoComplete="current-password"
               value={password}
@@ -156,6 +158,7 @@ export function LoginPage() {
                 fullWidth
                 size="small"
                 type="email"
+                name="email"
                 label="Email Address"
                 autoComplete="email"
                 value={forgotEmail}

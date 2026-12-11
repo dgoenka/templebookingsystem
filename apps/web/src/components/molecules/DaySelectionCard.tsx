@@ -86,6 +86,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             justifyContent: 'space-between',
             cursor: 'pointer',
             gap: 1,
+            flexWrap: 'wrap',
             borderRadius: 1,
             '&:focus-visible': {
               outline: '2px solid',
@@ -114,7 +115,15 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             </Box>
           </Box>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+            }}
+          >
             {day.isOpenForCheckIn && day.isActive ? (
               <Chip
                 size="small"

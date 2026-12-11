@@ -112,7 +112,7 @@ export const enTranslations = {
     copied: 'Code copied',
     shareWhatsApp: 'Share on WhatsApp',
     addToCalendar: 'Add to calendar',
-    wakingUp: 'The temple bells are ringing — waking up the temple server. Please wait a moment…',
+    wakingUp: 'Opening the temple doors… one moment.',
     pauseCarousel: 'Pause slideshow',
     playCarousel: 'Play slideshow',
     warnSelectDay: 'Select at least 1 festival day to continue.',

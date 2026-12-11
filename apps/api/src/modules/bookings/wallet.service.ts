@@ -4,14 +4,13 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
-import { Inject, Injectable, Logger, NotImplementedException, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotImplementedException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { BookingRecord } from '@garba/shared';
 import { createSolidPng } from '../../common/png.util';
 import { createStoredZip } from '../../common/zip.util';
 import { FestivalConfigService } from '../config/config.service';
-import { STORAGE_PROVIDER, type IStorageProvider } from '../storage/storage.interface';
 import { BookingEntity } from './entities/booking.entity';
 import { Repository } from 'typeorm';
 
@@ -43,16 +42,12 @@ export class WalletService {
     private readonly bookingRepo: Repository<BookingEntity>,
     private readonly configService: FestivalConfigService,
     private readonly envConfig: ConfigService,
-    // Optional only so unit tests can construct the service bare; Nest
-    // always resolves the global provider in production.
-    @Optional()
-    @Inject(STORAGE_PROVIDER)
-    private readonly storageProvider?: IStorageProvider,
   ) {}
 
   private async loadBooking(confirmationCode: string): Promise<{
     record: BookingRecord;
     festivalName: string;
+    entity: BookingEntity;
   }> {
     const normalized = confirmationCode.trim().toUpperCase();
     const booking =
@@ -71,7 +66,7 @@ export class WalletService {
     } catch {
       // Keep generic title for legacy/orphaned bookings.
     }
-    return { record: booking.toRecord(), festivalName };
+    return { record: booking.toRecord(), festivalName, entity: booking };
   }
 
   private money(record: BookingRecord, amount: number): string {
@@ -90,56 +85,33 @@ export class WalletService {
     Promise<{ applePass?: string; googleSaveUrl?: string }>
   >();
 
-  private walletCacheKey(confirmationCode: string): string {
-    return `wallets/${confirmationCode}.json`;
-  }
-
   /**
    * A booking's wallet artifacts never change after confirmation (orders
-   * are immutable), so the vendor pass is created once per booking and
-   * cached in storage; repeat Apple/Google downloads reuse it without
-   * another vendor API call (each creation counts toward the quota).
+   * are immutable), so the vendor pass is created ONCE per booking and
+   * cached on the booking row itself (survives deploys/restarts); repeat
+   * Apple/Google downloads reuse it without another vendor API call
+   * (each creation counts toward the WalletWallet quota).
    */
   private async createWalletWalletPassCached(
     record: BookingRecord,
     festivalName: string,
+    entity: BookingEntity,
   ): Promise<{ applePass?: string; googleSaveUrl?: string }> {
     const code = record.confirmationCode;
-    if (this.storageProvider) {
-      try {
-        const raw = await this.storageProvider.getObject(this.walletCacheKey(code));
-        if (raw) {
-          const parsed = JSON.parse(raw.toString('utf8')) as {
-            applePass?: unknown;
-            googleSaveUrl?: unknown;
-          };
-          const applePass =
-            typeof parsed.applePass === 'string' && parsed.applePass ? parsed.applePass : undefined;
-          const googleSaveUrl =
-            typeof parsed.googleSaveUrl === 'string' && parsed.googleSaveUrl
-              ? parsed.googleSaveUrl
-              : undefined;
-          if (applePass || googleSaveUrl) return { applePass, googleSaveUrl };
-        }
-      } catch {
-        // Cache read failures must not block pass generation.
-      }
+    const cached = entity.walletPassCache;
+    if (cached && (cached.applePass || cached.googleSaveUrl)) {
+      return { applePass: cached.applePass, googleSaveUrl: cached.googleSaveUrl };
     }
     const inflight = this.walletPassInflight.get(code);
     if (inflight) return inflight;
     const promise = this.createWalletWalletPass(record, festivalName)
       .then(async (created) => {
-        if (this.storageProvider) {
-          try {
-            await this.storageProvider.putObject(
-              this.walletCacheKey(code),
-              JSON.stringify(created),
-            );
-          } catch (err) {
-            this.logger.warn(
-              `Failed to cache wallet pass for ${code}: ${err instanceof Error ? err.message : String(err)}`,
-            );
-          }
+        try {
+          await this.bookingRepo.update(entity.id, { walletPassCache: created });
+        } catch (err) {
+          this.logger.warn(
+            `Failed to cache wallet pass for ${code}: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
         return created;
       })
@@ -227,11 +199,11 @@ export class WalletService {
       );
     }
 
-    const { record, festivalName } = await this.loadBooking(confirmationCode);
+    const { record, festivalName, entity } = await this.loadBooking(confirmationCode);
 
     if (!ownAppleCertsConfigured) {
       try {
-        const created = await this.createWalletWalletPassCached(record, festivalName);
+        const created = await this.createWalletWalletPassCached(record, festivalName, entity);
         if (!created.applePass) throw new Error('WalletWallet response missing applePass');
         return Buffer.from(created.applePass, 'base64');
       } catch (error) {
@@ -372,11 +344,11 @@ export class WalletService {
       );
     }
 
-    const { record, festivalName } = await this.loadBooking(confirmationCode);
+    const { record, festivalName, entity } = await this.loadBooking(confirmationCode);
 
     if (!ownGoogleIssuerConfigured) {
       try {
-        const created = await this.createWalletWalletPassCached(record, festivalName);
+        const created = await this.createWalletWalletPassCached(record, festivalName, entity);
         if (!created.googleSaveUrl) throw new Error('WalletWallet response missing googleSaveUrl');
         return { saveUrl: created.googleSaveUrl };
       } catch (error) {

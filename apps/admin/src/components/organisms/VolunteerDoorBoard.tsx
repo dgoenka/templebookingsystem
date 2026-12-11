@@ -493,8 +493,20 @@ export function VolunteerDoorBoard({
           <Table
             size="small"
             aria-label="Volunteer Door Check-In Table"
-            sx={{ display: { xs: 'block', md: 'table' }, width: '100%' }}
+            sx={{
+              display: { xs: 'block', md: 'table' },
+              width: '100%',
+              tableLayout: { md: 'fixed' },
+              '& .MuiTableCell-root': { px: { md: 1.25 } },
+            }}
           >
+            <colgroup>
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '23%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '31%' }} />
+            </colgroup>
             <TableHead sx={{ display: { xs: 'none', md: 'table-header-group' } }}>
               <TableRow
                 sx={{
@@ -705,7 +717,7 @@ export function VolunteerDoorBoard({
                       <Stack
                         spacing={1}
                         alignItems="stretch"
-                        sx={{ width: { xs: '100%', md: 295 }, ml: { md: 'auto' } }}
+                        sx={{ width: { xs: '100%', md: 248 }, ml: { md: 'auto' } }}
                       >
                         {booking.status !== 'PAID' && (
                           <Button

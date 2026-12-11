@@ -101,6 +101,14 @@ export class BookingEntity {
   @Column({ type: 'jsonb', default: {} })
   checkedInQuantities!: Record<string, { adults: number; children: number; infants: number }>;
 
+  /**
+   * Cached WalletWallet artifacts (base64 .pkpass + Google save URL) so the
+   * vendor pass is created once per booking. Internal only — deliberately
+   * NOT exposed in toRecord()/BookingRecord API responses.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  walletPassCache?: { applePass?: string; googleSaveUrl?: string } | null;
+
   @Column({ type: 'jsonb', default: [] })
   distributedProductIds!: string[];
 

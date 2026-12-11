@@ -110,7 +110,7 @@ export const hiTranslations = {
     copied: 'कॉपी हो गया!',
     shareWhatsApp: 'WhatsApp पर साझा करें',
     addToCalendar: 'कैलेंडर में जोड़ें',
-    wakingUp: 'मंदिर की घंटियाँ बज रही हैं — मंदिर सर्वर जाग रहा है। कृपया थोड़ा प्रतीक्षा करें…',
+    wakingUp: 'मंदिर के द्वार खुल रहे हैं… एक क्षण।',
     pauseCarousel: 'स्लाइडशो रोकें',
     playCarousel: 'स्लाइडशो चलाएँ',
     warnSelectDay: 'आगे बढ़ने के लिए कम से कम 1 उत्सव दिन चुनें।',

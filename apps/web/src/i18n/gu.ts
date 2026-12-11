@@ -108,7 +108,7 @@ export const guTranslations = {
     copied: 'કૉપિ થયું!',
     shareWhatsApp: 'WhatsApp પર શૅર કરો',
     addToCalendar: 'કૅલેન્ડરમાં ઉમેરો',
-    wakingUp: 'મંદિરની ઘંટડીઓ વાગી રહી છે — મંદિર સર્વર જાગી રહ્યું છે. કૃપા કરી થોડી રાહ જુઓ…',
+    wakingUp: 'મંદિરના દરવાજા ખુલી રહ્યા છે… એક ક્ષણ.',
     pauseCarousel: 'સ્લાઇડશૉ થોભાવો',
     playCarousel: 'સ્લાઇડશૉ ચલાવો',
     warnSelectDay: 'આગળ વધવા માટે ઓછામાં ઓછો 1 ઉત્સવ દિવસ પસંદ કરો.',

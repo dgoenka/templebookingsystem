@@ -108,7 +108,7 @@ export const bnTranslations = {
     copied: 'কপি হয়েছে!',
     shareWhatsApp: 'WhatsApp-এ শেয়ার করুন',
     addToCalendar: 'ক্যালেন্ডারে যোগ করুন',
-    wakingUp: 'মন্দিরের ঘণ্টা বাজছে — মন্দিরের সার্ভার জাগছে। অনুগ্রহ করে একটু অপেক্ষা করুন…',
+    wakingUp: 'মন্দিরের দরজা খুলছে… এক মুহূর্ত।',
     pauseCarousel: 'স্লাইডশো থামান',
     playCarousel: 'স্লাইডশো চালান',
     warnSelectDay: 'এগিয়ে যেতে কমপক্ষে ১টি উৎসবের দিন নির্বাচন করুন।',

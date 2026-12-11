@@ -101,6 +101,7 @@ export function ResetPasswordPage() {
                   required
                   fullWidth
                   type="password"
+                  name="newPassword"
                   label="New Password"
                   autoComplete="new-password"
                   value={newPassword}
@@ -110,6 +111,7 @@ export function ResetPasswordPage() {
                   required
                   fullWidth
                   type="password"
+                  name="confirmPassword"
                   label="Confirm Password"
                   autoComplete="new-password"
                   value={confirmPassword}

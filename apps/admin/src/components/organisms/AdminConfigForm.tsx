@@ -28,6 +28,8 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import SaveIcon from '@mui/icons-material/Save';
@@ -157,6 +159,17 @@ function formatPreviewDateRange(days: { date: string }[]): string {
   return sameMonth
     ? `${first.toLocaleDateString('en-US', { month: 'short' })} ${first.getDate()} – ${last.getDate()}, ${last.getFullYear()}`
     : `${fmt(first)} – ${fmt(last)}`;
+}
+
+/** Mirrors HomePage buildSynopsis (210 chars, word-boundary trim). */
+function buildPreviewSynopsis(description: string): { text: string } {
+  const maxLength = 210;
+  const normalized = description.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLength) return { text: normalized };
+  const slice = normalized.slice(0, maxLength);
+  const lastSpace = slice.lastIndexOf(' ');
+  const trimmed = (lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice).trim();
+  return { text: `${trimmed}...` };
 }
 
 /**
@@ -430,6 +443,39 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
     }
   };
 
+  const previewSynopsis = previewConfig.description
+    ? buildPreviewSynopsis(previewConfig.description)
+    : null;
+  const previewShortBadge = previewConfig.shortTagline || previewConfig.tagline || '';
+  const previewDatesLabel = (() => {
+    const active = previewConfig.festivalDays.filter((d) => d.isActive);
+    if (!active.length) return 'Dates to be announced';
+    return `${active.length} days • ${formatPreviewDateRange(active)}`;
+  })();
+  const previewBuyButton = (
+    <Box
+      component="span"
+      sx={{
+        bgcolor: '#FFD54F',
+        color: '#4A101E',
+        fontWeight: 800,
+        px: { xs: 2, sm: 2.75 },
+        py: { xs: 0.75, sm: 1.1 },
+        fontSize: { xs: '0.875rem', sm: '0.975rem' },
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        boxShadow: 3,
+        borderRadius: 1,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 1,
+      }}
+    >
+      <ConfirmationNumberIcon fontSize="small" />
+      Buy Passes
+    </Box>
+  );
+
   return (
     <Box component="form" onSubmit={handleSubmit}>
       <Stack spacing={3}>
@@ -455,13 +501,7 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
           </Alert>
         )}
 
-        <Card
-          sx={{
-            position: 'sticky',
-            top: { xs: 56, sm: 64 },
-            zIndex: 2,
-          }}
-        >
+        <Card>
           <CardContent sx={{ p: 2 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Typography variant="subtitle1" fontWeight={700}>
@@ -477,91 +517,147 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
             </Stack>
             <Collapse in={previewOpen}>
               <Stack spacing={1} sx={{ mt: 1 }}>
-                {previewConfig.heroImageUrl ? (
-                  <Box
-                    component="img"
-                    src={previewImageSrc(previewConfig.heroImageUrl)}
-                    alt=""
-                    sx={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 1 }}
-                  />
-                ) : null}
-                {previewConfig.shortTagline ? (
-                  <Chip
-                    size="small"
-                    color="primary"
-                    label={previewConfig.shortTagline}
-                    sx={{ alignSelf: 'flex-start' }}
-                  />
-                ) : null}
-                <Typography variant="h6" fontWeight={800}>
-                  {previewConfig.festivalName || 'Festival name'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {formatPreviewDateRange(previewConfig.festivalDays)} ·{' '}
-                  {previewConfig.festivalDays.length} festival nights
-                </Typography>
-                {previewConfig.tagline ? (
-                  <Typography variant="body2" color="text.secondary">
-                    {previewConfig.tagline}
-                  </Typography>
-                ) : null}
-                {previewConfig.description ? (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
+                {/* 1:1 mirror of the public home event card (apps/web HomePage):
+                    same hero overlay, badge, gold Buy button, date chip and
+                    synopsis, fed by the localized form state. Inert preview. */}
+                <Box aria-hidden="true" sx={{ pointerEvents: 'none' }}>
+                  <Card
+                    elevation={4}
                     sx={{
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
                       overflow: 'hidden',
+                      borderRadius: 1.5,
+                      border: '1px solid',
+                      borderColor: 'rgba(107, 29, 47, 0.14)',
                     }}
                   >
-                    {previewConfig.description}
-                  </Typography>
-                ) : null}
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Chip
-                    size="small"
-                    label={`${previewConfig.festivalDays.length} festival nights`}
-                  />
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={`All-days ${formatCurrency(form.allDaysAdultPrice, form.currency)}`}
-                  />
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={`Per night ${formatCurrency(form.dayPassAdultPrice, form.currency)}`}
-                  />
-                </Stack>
-                <Typography variant="caption" color="text.secondary">
-                  {`All-days: Adult ${formatCurrency(form.allDaysAdultPrice, form.currency)} · Child ${formatCurrency(form.allDaysChildPrice, form.currency)} — Per night: Adult ${formatCurrency(form.dayPassAdultPrice, form.currency)} · Child ${formatCurrency(form.dayPassChildPrice, form.currency)}${form.familyPassPrice ? ` — Family Pass ${formatCurrency(form.familyPassPrice, form.currency)}` : ''}`}
-                </Typography>
-                {(form.products ?? []).length > 0 && (
-                  <Typography variant="caption" color="text.secondary">
-                    {(form.products ?? [])
-                      .slice(0, 3)
-                      .map((prod) => `${prod.name} — ${formatCurrency(prod.price, form.currency)}`)
-                      .join(' · ')}
-                    {(form.products ?? []).length > 3
-                      ? ` · +${(form.products ?? []).length - 3} more`
-                      : ''}
-                  </Typography>
-                )}
-                {(previewConfig.galleryImageUrls ?? []).length > 0 && (
-                  <Stack direction="row" spacing={1}>
-                    {(previewConfig.galleryImageUrls ?? []).slice(0, 4).map((src, i) => (
-                      <Box
-                        key={i}
-                        component="img"
-                        src={previewImageSrc(src)}
-                        alt=""
-                        sx={{ width: 72, height: 48, objectFit: 'cover', borderRadius: 1 }}
-                      />
-                    ))}
-                  </Stack>
-                )}
+                    {previewConfig.heroImageUrl ? (
+                      <Box sx={{ position: 'relative' }}>
+                        <Box
+                          component="img"
+                          src={previewImageSrc(previewConfig.heroImageUrl)}
+                          alt=""
+                          sx={{
+                            height: { xs: 195, sm: 280, md: 320 },
+                            width: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                        />
+                        <Box
+                          sx={{
+                            position: 'absolute',
+                            inset: 0,
+                            background:
+                              'linear-gradient(180deg, rgba(20,6,10,0.08) 0%, rgba(74,16,30,0.92) 100%)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'flex-end',
+                            gap: { xs: 1, sm: 1.5 },
+                            p: { xs: 2, sm: 3.5 },
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              flexDirection: 'row',
+                              alignItems: 'flex-start',
+                              justifyContent: 'space-between',
+                              gap: 2,
+                              width: '100%',
+                            }}
+                          >
+                            <Stack spacing={1.25} sx={{ minWidth: 0, flex: 1 }}>
+                              <Typography
+                                variant="h3"
+                                component="div"
+                                fontWeight={800}
+                                sx={{
+                                  fontSize: { xs: '1.3rem', sm: '2.2rem' },
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                {previewConfig.festivalName}
+                              </Typography>
+                              {previewShortBadge ? (
+                                <Chip
+                                  label={previewShortBadge}
+                                  size="small"
+                                  sx={{
+                                    alignSelf: 'flex-start',
+                                    bgcolor: 'rgba(255, 255, 255, 0.16)',
+                                    color: '#FFFFFF',
+                                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                                    backdropFilter: 'blur(6px)',
+                                    fontWeight: 600,
+                                    fontSize: { xs: '0.72rem', sm: '0.78rem' },
+                                    height: { xs: 24, sm: 26 },
+                                    maxWidth: '100%',
+                                    '& .MuiChip-label': {
+                                      px: { xs: 1, sm: 1.25 },
+                                      whiteSpace: 'nowrap',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                    },
+                                  }}
+                                />
+                              ) : null}
+                            </Stack>
+                            {previewBuyButton}
+                          </Box>
+                        </Box>
+                      </Box>
+                    ) : null}
+
+                    <CardContent sx={{ p: { xs: 1.75, sm: 3.5 } }}>
+                      <Stack spacing={{ xs: 0.75, sm: 1.5 }}>
+                        {!previewConfig.heroImageUrl && (
+                          <Stack
+                            direction={{ xs: 'column', sm: 'row' }}
+                            alignItems={{ xs: 'flex-start', sm: 'center' }}
+                            justifyContent="space-between"
+                            spacing={2}
+                          >
+                            <Box>
+                              {previewConfig.tagline ? (
+                                <Chip
+                                  label={previewConfig.tagline}
+                                  size="small"
+                                  color="primary"
+                                  sx={{ mb: 1 }}
+                                />
+                              ) : null}
+                              <Typography variant="h4" component="div" fontWeight={800}>
+                                {previewConfig.festivalName}
+                              </Typography>
+                            </Box>
+                            {previewBuyButton}
+                          </Stack>
+                        )}
+
+                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                          <Chip
+                            size="small"
+                            icon={<CalendarMonthIcon />}
+                            label={previewDatesLabel}
+                          />
+                        </Stack>
+
+                        {previewSynopsis && (
+                          <Typography variant="body1" color="text.secondary" lineHeight={1.65}>
+                            {previewSynopsis.text}{' '}
+                            <Box
+                              component="span"
+                              sx={{ fontWeight: 700, color: 'primary.main' }}
+                            >
+                              Read more
+                            </Box>
+                          </Typography>
+                        )}
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                </Box>
               </Stack>
             </Collapse>
           </CardContent>
