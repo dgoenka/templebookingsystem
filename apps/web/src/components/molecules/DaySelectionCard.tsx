@@ -174,9 +174,9 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             )}
             </Box>
             {expanded ? (
-              <ExpandLessIcon sx={{ ml: 'auto', mt: -1, alignSelf: 'flex-start', flexShrink: 0 }} />
+              <ExpandLessIcon sx={{ ml: 'auto', alignSelf: 'flex-start', flexShrink: 0 }} />
             ) : (
-              <ExpandMoreIcon sx={{ ml: 'auto', mt: -1, alignSelf: 'flex-start', flexShrink: 0 }} />
+              <ExpandMoreIcon sx={{ ml: 'auto', alignSelf: 'flex-start', flexShrink: 0 }} />
             )}
           </Box>
         </Box>
