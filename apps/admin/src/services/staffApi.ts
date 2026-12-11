@@ -355,12 +355,17 @@ export const staffApi = {
     bookingId: string,
     checkedIn: boolean,
     dayId?: string,
+    quantities?: { adults?: number; children?: number; infants?: number },
   ): Promise<BookingRecord> {
     return request<BookingRecord>(
       `/volunteers/bookings/${encodeURIComponent(bookingId)}/check-in`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ checkedIn, ...(dayId ? { dayId } : {}) }),
+        body: JSON.stringify({
+          checkedIn,
+          ...(dayId ? { dayId } : {}),
+          ...(quantities ? { quantities } : {}),
+        }),
       },
     );
   },

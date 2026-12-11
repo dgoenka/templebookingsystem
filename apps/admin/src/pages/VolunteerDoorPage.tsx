@@ -181,14 +181,17 @@ export function VolunteerDoorPage() {
     bookingId: string,
     nextCheckedIn: boolean,
     dayId?: string,
+    quantities?: { adults?: number; children?: number; infants?: number },
   ): Promise<boolean> => {
     try {
-      const updated = await staffApi.setCheckIn(bookingId, nextCheckedIn, dayId);
+      const updated = await staffApi.setCheckIn(bookingId, nextCheckedIn, dayId, quantities);
       patchBooking(updated);
       setAnnouncement(
-        nextCheckedIn
-          ? `Checked in booking ${updated.confirmationCode}`
-          : `Check-in removed for booking ${updated.confirmationCode}`,
+        quantities
+          ? `Checked in ${quantities.adults ?? 0} adults, ${quantities.children ?? 0} children, ${quantities.infants ?? 0} infants for booking ${updated.confirmationCode}`
+          : nextCheckedIn
+            ? `Checked in booking ${updated.confirmationCode}`
+            : `Check-in removed for booking ${updated.confirmationCode}`,
       );
       buzz();
       return true;

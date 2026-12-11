@@ -5,7 +5,9 @@ import {
   getEventProducts,
   getLatestOpenedDay,
   getOrderedProductQuantity,
+  mergeDaySelections,
   type BookingRecord,
+  type DayCheckInQuantities,
   type DashboardOverview,
   type EventDashboardStats,
   type EventProductStats,
@@ -167,12 +169,9 @@ export class VolunteersService {
     bookingId: string,
     checkedIn: boolean,
     dayId?: string,
+    quantities?: Partial<DayCheckInQuantities>,
   ): Promise<BookingRecord> {
     return this.withLockedBooking(bookingId, async (booking, manager) => {
-      if (checkedIn && booking.status !== 'PAID') {
-        throw new BadRequestException('Booking must be marked Paid before check-in');
-      }
-
       const eventConfig = booking.eventId
         ? await this.configService.getEventBySlugOrId(booking.eventId)
         : await this.configService.getActiveConfig();
@@ -183,22 +182,17 @@ export class VolunteersService {
         throw new BadRequestException('dayId must not be empty');
       }
 
-      if (resolvedDayId) {
-        // The supplied day must exist on this event; opening check-in is
-        // additionally restricted to active days the gate has opened.
-        const day = festivalDays.find((d) => d && d.id === resolvedDayId);
-        if (!day) {
-          throw new BadRequestException('Unknown festival day for this event');
-        }
-        if (checkedIn && (!day.isActive || !day.isOpenForCheckIn)) {
-          throw new BadRequestException('Check-in is not open for this day');
-        }
-      } else {
+      let resolvedDay = resolvedDayId
+        ? festivalDays.find((d) => d && d.id === resolvedDayId)
+        : undefined;
+      if (resolvedDayId && !resolvedDay) {
+        throw new BadRequestException('Unknown festival day for this event');
+      }
+      if (!resolvedDayId) {
         // Implicit resolution must never pick an inactive day that was
         // left flagged open; the explicit-dayId path already refuses those.
-        resolvedDayId = getLatestOpenedDay(
-          festivalDays.filter((d) => d && d.isActive),
-        )?.id;
+        resolvedDay = getLatestOpenedDay(festivalDays.filter((d) => d && d.isActive));
+        resolvedDayId = resolvedDay?.id;
       }
 
       const selection = booking.selection ?? {
@@ -208,7 +202,74 @@ export class VolunteersService {
         daySelections: [],
       };
 
+      if (quantities !== undefined) {
+        // Partial check-in: absolute per-category counts for one day, each
+        // capped at that day's booked entitlement (all-days passes count
+        // toward every day; specific-night counts only toward their day).
+        // Increases require a PAID booking and an open, active day;
+        // decreases/corrections (incl. zeroing a day) are always allowed,
+        // mirroring product delivery.
+        if (!resolvedDayId || !resolvedDay) {
+          throw new BadRequestException('No festival day is currently open for check-in');
+        }
+        const entitlement = this.getDayEntitlement(selection, eventConfig, resolvedDayId);
+        const current = this.resolveDayQuantities(booking, resolvedDayId, entitlement);
+        const next = { ...current };
+        for (const category of ['adults', 'children', 'infants'] as const) {
+          const raw = quantities[category];
+          if (raw === undefined) continue;
+          const value = Math.floor(raw);
+          if (!Number.isFinite(value) || value < 0) {
+            throw new BadRequestException(
+              `Checked-in ${category} must be a non-negative whole number`,
+            );
+          }
+          if (value > entitlement[category]) {
+            throw new BadRequestException(
+              `Cannot check in more ${category} than booked for this day (max ${entitlement[category]})`,
+            );
+          }
+          next[category] = value;
+        }
+        const increasing = (['adults', 'children', 'infants'] as const).some(
+          (c) => next[c] > current[c],
+        );
+        if (increasing) {
+          if (booking.status !== 'PAID') {
+            throw new BadRequestException('Booking must be marked Paid before check-in');
+          }
+          if (!resolvedDay.isActive || !resolvedDay.isOpenForCheckIn) {
+            throw new BadRequestException('Check-in is not open for this day');
+          }
+        }
+        const nextQuantities = this.materializeLegacyQuantities(
+          booking,
+          selection,
+          eventConfig,
+        );
+        if (next.adults + next.children + next.infants > 0) {
+          nextQuantities[resolvedDayId] = next;
+        } else {
+          delete nextQuantities[resolvedDayId];
+        }
+        booking.checkedInQuantities = nextQuantities;
+        booking.checkedInDays = Object.keys(nextQuantities);
+        booking.checkedIn = booking.checkedInDays.length > 0;
+        booking.checkedInAt = booking.checkedIn ? (booking.checkedInAt ?? new Date()) : null;
+        const saved = await manager.save(booking);
+        return saved.toRecord();
+      }
+
+      // Legacy boolean toggle: full-day check-in / undo, kept in sync with
+      // the quantities map (full entitlement on check-in).
+      if (checkedIn && booking.status !== 'PAID') {
+        throw new BadRequestException('Booking must be marked Paid before check-in');
+      }
+
       if (resolvedDayId) {
+        if (checkedIn && (!resolvedDay!.isActive || !resolvedDay!.isOpenForCheckIn)) {
+          throw new BadRequestException('Check-in is not open for this day');
+        }
         const hasAllDays =
           (selection.allDaysAdults ?? 0) +
             (selection.allDaysChildren ?? 0) +
@@ -220,13 +281,25 @@ export class VolunteersService {
         if (checkedIn && !hasAllDays && !hasDay) {
           throw new BadRequestException('No ticket for the selected day');
         }
-        const nextDays = new Set(booking.checkedInDays ?? []);
+        const nextQuantities = this.materializeLegacyQuantities(
+          booking,
+          selection,
+          eventConfig,
+        );
         if (checkedIn) {
-          nextDays.add(resolvedDayId);
+          nextQuantities[resolvedDayId] = this.getDayEntitlement(
+            selection,
+            eventConfig,
+            resolvedDayId,
+          );
         } else {
-          nextDays.delete(resolvedDayId);
+          delete nextQuantities[resolvedDayId];
         }
-        booking.checkedInDays = [...nextDays];
+        booking.checkedInQuantities = nextQuantities;
+        booking.checkedInDays = Object.keys(nextQuantities).filter((id) => {
+          const q = nextQuantities[id];
+          return Boolean(q && q.adults + q.children + q.infants > 0);
+        });
         booking.checkedIn = booking.checkedInDays.length > 0;
       } else if (checkedIn) {
         throw new BadRequestException('No festival day is currently open for check-in');
@@ -235,12 +308,94 @@ export class VolunteersService {
         // can never contradict checkedIn=false.
         booking.checkedIn = false;
         booking.checkedInDays = [];
+        booking.checkedInQuantities = {};
       }
 
       booking.checkedInAt = booking.checkedIn ? new Date() : null;
       const saved = await manager.save(booking);
       return saved.toRecord();
     });
+  }
+
+  /**
+   * Booked headcount per category for one festival day: All-Days pass
+   * holders count toward every day, specific-night selections only toward
+   * their own day (merged duplicates). Family Pass bundles still count as
+   * their constituent adults/children. Sanitises like the pricing engine.
+   */
+  private getDayEntitlement(
+    selection: BookingEntity['selection'],
+    eventConfig: { allDaysEnabled?: boolean },
+    dayId: string,
+  ): DayCheckInQuantities {
+    const count = (v: unknown): number => {
+      const n = typeof v === 'number' ? Math.floor(v) : 0;
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    let adults = 0;
+    let children = 0;
+    let infants = 0;
+    if (selection && eventConfig.allDaysEnabled !== false) {
+      adults += count(selection.allDaysAdults);
+      children += count(selection.allDaysChildren);
+      infants += count(selection.allDaysInfants);
+    }
+    const daySel = selection ? mergeDaySelections(selection).get(dayId) : undefined;
+    if (daySel) {
+      adults += count(daySel.adults);
+      children += count(daySel.children);
+      infants += count(daySel.infants);
+    }
+    return { adults, children, infants };
+  }
+
+  /**
+   * Copy of the stored quantities map with legacy full-day check-ins
+   * (checkedInDays without quantities yet) materialised at entitlement,
+   * so syncing checkedInDays from quantities never drops those days.
+   */
+  private materializeLegacyQuantities(
+    booking: BookingEntity,
+    selection: BookingEntity['selection'],
+    eventConfig: { allDaysEnabled?: boolean },
+  ): Record<string, DayCheckInQuantities> {
+    const next: Record<string, DayCheckInQuantities> = {
+      ...(booking.checkedInQuantities ?? {}),
+    };
+    for (const id of booking.checkedInDays ?? []) {
+      if (!next[id]) {
+        next[id] = this.getDayEntitlement(selection, eventConfig, id);
+      }
+    }
+    return next;
+  }
+
+  /**
+   * Current checked-in quantities for a day. Legacy bookings checked in
+   * before quantities existed (checkedInDays only) read as fully checked
+   * in at their entitlement, so partial adjustments start from there.
+   */
+  private resolveDayQuantities(
+    booking: BookingEntity,
+    dayId: string,
+    entitlement: DayCheckInQuantities,
+  ): DayCheckInQuantities {
+    const stored = booking.checkedInQuantities?.[dayId];
+    if (stored) {
+      const clean = (v: unknown): number => {
+        const n = typeof v === 'number' ? Math.floor(v) : 0;
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      };
+      return {
+        adults: clean(stored.adults),
+        children: clean(stored.children),
+        infants: clean(stored.infants),
+      };
+    }
+    if ((booking.checkedInDays ?? []).includes(dayId)) {
+      return { ...entitlement };
+    }
+    return { adults: 0, children: 0, infants: 0 };
   }
 
   /**

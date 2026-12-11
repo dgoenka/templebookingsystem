@@ -235,6 +235,12 @@ export interface CreateBookingPayload {
 /**
  * Persisted booking record returned by the API and shown to volunteers/users.
  */
+export interface DayCheckInQuantities {
+  adults: number;
+  children: number;
+  infants: number;
+}
+
 export interface BookingRecord {
   id: string;
   /** Event/config ID associated with this booking, if multi-event. */
@@ -261,6 +267,12 @@ export interface BookingRecord {
   checkedIn: boolean;
   /** List of festival day IDs for which this booking has been checked in. */
   checkedInDays?: string[];
+  /**
+   * Per-day checked-in headcounts by age category (partial check-in).
+   * Only days with at least one checked-in guest appear. Each category is
+   * capped server-side at that day's booked entitlement.
+   */
+  checkedInQuantities?: Record<string, DayCheckInQuantities>;
   /** List of event product IDs that have been fully distributed at the gate. */
   distributedProductIds?: string[];
   /** Map of productId -> quantity delivered at the gate. */

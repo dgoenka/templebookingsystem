@@ -22,6 +22,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
+  ValidateNested,
   IsInt,
   IsOptional,
   IsString,
@@ -42,6 +43,34 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { VolunteersService } from './volunteers.service';
 
 /**
+ * Partial per-category check-in counts for one festival day. Each supplied
+ * category is set absolutely (omitted categories keep their current counts)
+ * and capped server-side at the booked entitlement for that day.
+ */
+export class CheckInQuantitiesDto {
+  @ApiPropertyOptional({ example: 2, minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(999)
+  adults?: number;
+
+  @ApiPropertyOptional({ example: 1, minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(999)
+  children?: number;
+
+  @ApiPropertyOptional({ example: 0, minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(999)
+  infants?: number;
+}
+
+/**
  * DTO for updating a booking's door check-in status.
  */
 export class CheckInDto {
@@ -55,6 +84,16 @@ export class CheckInDto {
   @IsString()
   @MaxLength(64)
   dayId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Partial per-category counts for the day; when supplied, checkedIn is derived from the resulting totals.',
+    type: CheckInQuantitiesDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CheckInQuantitiesDto)
+  quantities?: CheckInQuantitiesDto;
 }
 
 /**
@@ -224,7 +263,7 @@ export class VolunteersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CheckInDto,
   ): Promise<BookingRecord> {
-    return this.volunteersService.setCheckInStatus(id, dto.checkedIn, dto.dayId);
+    return this.volunteersService.setCheckInStatus(id, dto.checkedIn, dto.dayId, dto.quantities);
   }
 
   /**

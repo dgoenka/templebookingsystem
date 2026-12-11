@@ -522,3 +522,141 @@ describe('VolunteersService.getDashboardOverview', () => {
     assert.equal(main.totalBookings, 0);
   });
 });
+
+describe('VolunteersService partial check-in quantities', () => {
+  const allDaysBooking = (over: Row = {}) =>
+    makeBooking({
+      selection: {
+        allDaysAdults: 2,
+        allDaysChildren: 1,
+        allDaysInfants: 1,
+        daySelections: [],
+        productSelections: [],
+      },
+      ...over,
+    });
+
+  it('sets absolute per-category counts for a day and retains omitted categories', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(allDaysBooking());
+    const first = await service.setCheckInStatus('bk-1', true, 'day-1', { adults: 1 });
+    assert.deepEqual(first.checkedInQuantities?.['day-1'], { adults: 1, children: 0, infants: 0 });
+    assert.deepEqual(first.checkedInDays, ['day-1']);
+    assert.equal(first.checkedIn, true);
+
+    const second = await service.setCheckInStatus('bk-1', true, 'day-1', {
+      children: 1,
+      infants: 1,
+    });
+    assert.deepEqual(second.checkedInQuantities?.['day-1'], { adults: 1, children: 1, infants: 1 });
+  });
+
+  it('caps each category at the day entitlement (adults/children/infants bifurcated)', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(allDaysBooking());
+    const savesBefore = repo.saveCalls;
+    await badReq(service.setCheckInStatus('bk-1', true, 'day-1', { adults: 3 }), 'more adults than booked');
+    await badReq(service.setCheckInStatus('bk-1', true, 'day-1', { children: 2 }), 'more children than booked');
+    await badReq(service.setCheckInStatus('bk-1', true, 'day-1', { infants: 2 }), 'more infants than booked');
+    assert.equal(repo.saveCalls, savesBefore);
+  });
+
+  it('rejects negative counts and floors fractional counts like delivery does', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(allDaysBooking());
+    await badReq(service.setCheckInStatus('bk-1', true, 'day-1', { adults: -1 }), 'non-negative');
+    const saved = await service.setCheckInStatus('bk-1', true, 'day-1', { adults: 1.9 });
+    assert.equal(saved.checkedInQuantities?.['day-1'].adults, 1);
+  });
+
+  it('entitlement is per-day: specific-night-only bookings have zero entitlement on other days', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(
+      makeBooking({
+        selection: {
+          allDaysAdults: 0,
+          allDaysChildren: 0,
+          allDaysInfants: 0,
+          daySelections: [{ dayId: 'day-2', adults: 1, children: 1, infants: 0 }],
+          productSelections: [],
+        },
+      }),
+    );
+    await badReq(service.setCheckInStatus('bk-1', true, 'day-1', { adults: 1 }), 'more adults than booked');
+    const ok = await service.setCheckInStatus('bk-1', true, 'day-2', { adults: 1, children: 1 });
+    assert.deepEqual(ok.checkedInQuantities?.['day-2'], { adults: 1, children: 1, infants: 0 });
+  });
+
+  it('entitlement adds All-Days and specific-night counts on the same day; Family bundles count as persons', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(
+      makeBooking({
+        selection: {
+          allDaysAdults: 1,
+          allDaysChildren: 0,
+          allDaysInfants: 0,
+          daySelections: [{ dayId: 'day-1', adults: 2, children: 2, infants: 0 }],
+          productSelections: [],
+        },
+      }),
+    );
+    // Adults entitlement on day-1 = 1 (all-days) + 2 (specific) = 3.
+    const ok = await service.setCheckInStatus('bk-1', true, 'day-1', { adults: 3, children: 2 });
+    assert.deepEqual(ok.checkedInQuantities?.['day-1'], { adults: 3, children: 2, infants: 0 });
+    await badReq(service.setCheckInStatus('bk-1', true, 'day-1', { adults: 4 }), 'more adults than booked');
+  });
+
+  it('increases require PAID + open day; decreases/corrections are allowed when closed or unpaid', async () => {
+    const closed = makeService({
+      festivalDays: [
+        { id: 'day-1', date: '2026-10-12', label: 'N1', isActive: true, isOpenForCheckIn: false },
+        { id: 'day-2', date: '2026-10-13', label: 'N2', isActive: true, isOpenForCheckIn: true, openedAt: '2026-10-13T10:00:00Z' },
+      ],
+    });
+    closed.repo.rows.push(
+      allDaysBooking({ checkedInQuantities: { 'day-1': { adults: 2, children: 0, infants: 0 } }, checkedInDays: ['day-1'], checkedIn: true }),
+    );
+    await badReq(closed.service.setCheckInStatus('bk-1', true, 'day-1', { children: 1 }), 'not open');
+    const decreased = await closed.service.setCheckInStatus('bk-1', true, 'day-1', { adults: 1 });
+    assert.deepEqual(decreased.checkedInQuantities?.['day-1'], { adults: 1, children: 0, infants: 0 });
+
+    const unpaid = makeService();
+    unpaid.repo.rows.push(
+      allDaysBooking({
+        status: 'PENDING_COUNTER',
+        checkedInQuantities: { 'day-1': { adults: 1, children: 0, infants: 0 } },
+        checkedInDays: ['day-1'],
+        checkedIn: true,
+      }),
+    );
+    await badReq(unpaid.service.setCheckInStatus('bk-1', true, 'day-1', { adults: 2 }), 'must be marked Paid');
+    const zeroed = await unpaid.service.setCheckInStatus('bk-1', true, 'day-1', { adults: 0 });
+    assert.equal(zeroed.checkedIn, false);
+    assert.deepEqual(zeroed.checkedInDays, []);
+  });
+
+  it('legacy checkedInDays without quantities baselines at full entitlement', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(allDaysBooking({ checkedIn: true, checkedInDays: ['day-1'] }));
+    const saved = await service.setCheckInStatus('bk-1', true, 'day-1', { adults: 0 });
+    assert.deepEqual(saved.checkedInQuantities?.['day-1'], { adults: 0, children: 1, infants: 1 });
+  });
+
+  it('legacy boolean check-in populates full-entitlement quantities for the day', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(allDaysBooking());
+    const saved = await service.setCheckInStatus('bk-1', true, 'day-1');
+    assert.deepEqual(saved.checkedInQuantities?.['day-1'], { adults: 2, children: 1, infants: 1 });
+    const undone = await service.setCheckInStatus('bk-1', false, 'day-1');
+    assert.deepEqual(undone.checkedInQuantities, {});
+    assert.equal(undone.checkedIn, false);
+  });
+
+  it('implicit partial check-in (no dayId) resolves to the latest active opened day', async () => {
+    const { service, repo } = makeService();
+    repo.rows.push(allDaysBooking());
+    const saved = await service.setCheckInStatus('bk-1', true, undefined, { adults: 1 });
+    assert.deepEqual(Object.keys(saved.checkedInQuantities ?? {}), ['day-2']);
+    assert.deepEqual(saved.checkedInQuantities?.['day-2'], { adults: 1, children: 0, infants: 0 });
+  });
+});

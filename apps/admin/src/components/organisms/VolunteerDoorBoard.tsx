@@ -43,6 +43,7 @@ import {
   getEventProducts,
   getOrderedProductQuantity,
   getLatestOpenedDay,
+  mergeDaySelections,
   type BookingRecord,
   type EventProduct,
   type FestivalDay,
@@ -93,6 +94,7 @@ export interface VolunteerDoorBoardProps {
     bookingId: string,
     nextCheckedIn: boolean,
     dayId?: string,
+    quantities?: { adults?: number; children?: number; infants?: number },
   ) => void | Promise<boolean>;
   onToggleDistribute?: (
     bookingId: string,
@@ -112,6 +114,54 @@ function formatShortDay(day: FestivalDay): string {
     ? day.date
     : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return `${base} (${shortDate})`;
+}
+
+type DayQuantities = { adults: number; children: number; infants: number };
+
+/** Booked headcount per category for one day (All-Days + that day's specific counts). */
+function dayEntitlement(
+  booking: BookingRecord,
+  config: FestivalPricingConfig,
+  dayId: string,
+): DayQuantities {
+  const count = (v: unknown): number => {
+    const n = typeof v === 'number' ? Math.floor(v) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const sel = booking.selection;
+  let adults = 0;
+  let children = 0;
+  let infants = 0;
+  if (sel && config.allDaysEnabled !== false) {
+    adults += count(sel.allDaysAdults);
+    children += count(sel.allDaysChildren);
+    infants += count(sel.allDaysInfants);
+  }
+  const daySel = sel ? mergeDaySelections(sel).get(dayId) : undefined;
+  if (daySel) {
+    adults += count(daySel.adults);
+    children += count(daySel.children);
+    infants += count(daySel.infants);
+  }
+  return { adults, children, infants };
+}
+
+/** Current checked-in counts for a day (legacy full-day check-ins read as entitlement). */
+function currentDayQuantities(
+  booking: BookingRecord,
+  dayId: string,
+  entitlement: DayQuantities,
+): DayQuantities {
+  const stored = booking.checkedInQuantities?.[dayId];
+  if (stored) {
+    return {
+      adults: stored.adults ?? 0,
+      children: stored.children ?? 0,
+      infants: stored.infants ?? 0,
+    };
+  }
+  if (booking.checkedInDays?.includes(dayId)) return { ...entitlement };
+  return { adults: 0, children: 0, infants: 0 };
 }
 
 const LINE_ITEM_LABELS: Record<string, string> = {
@@ -172,6 +222,17 @@ export function VolunteerDoorBoard({
   } | null>(null);
   const [deliveryQty, setDeliveryQty] = useState(0);
   const [delivering, setDelivering] = useState(false);
+  const [checkInTarget, setCheckInTarget] = useState<{
+    booking: BookingRecord;
+    day: FestivalDay;
+    entitlement: DayQuantities;
+  } | null>(null);
+  const [checkInDraft, setCheckInDraft] = useState<DayQuantities>({
+    adults: 0,
+    children: 0,
+    infants: 0,
+  });
+  const [savingCheckIn, setSavingCheckIn] = useState(false);
 
   const handleConfirmDelivery = async () => {
     if (!deliveryTarget || !onToggleDistribute) return;
@@ -195,6 +256,25 @@ export function VolunteerDoorBoard({
       }
     } finally {
       setDelivering(false);
+    }
+  };
+
+  const handleConfirmCheckIn = async (quantities: DayQuantities) => {
+    if (!checkInTarget || !onToggleCheckIn) return;
+    setSavingCheckIn(true);
+    try {
+      const total = quantities.adults + quantities.children + quantities.infants;
+      const ok = await onToggleCheckIn(
+        checkInTarget.booking.id,
+        total > 0,
+        checkInTarget.day.id,
+        quantities,
+      );
+      if (ok !== false) {
+        setCheckInTarget(null);
+      }
+    } finally {
+      setSavingCheckIn(false);
     }
   };
 
@@ -669,6 +749,16 @@ export function VolunteerDoorBoard({
                                 ? booking.checkedInDays.includes(targetDay.id)
                                 : booking.checkedIn),
                           );
+                          const entitlement = targetDay
+                            ? dayEntitlement(booking, bookingConfig, targetDay.id)
+                            : { adults: 0, children: 0, infants: 0 };
+                          const currentQty = targetDay
+                            ? currentDayQuantities(booking, targetDay.id, entitlement)
+                            : { adults: 0, children: 0, infants: 0 };
+                          const totalCheckedIn =
+                            currentQty.adults + currentQty.children + currentQty.infants;
+                          const totalEntitled =
+                            entitlement.adults + entitlement.children + entitlement.infants;
                           const canToggleCheckIn =
                             canCheckIn && booking.status === 'PAID' && hasTicketForTargetDay;
 
@@ -685,30 +775,30 @@ export function VolunteerDoorBoard({
                               <Button
                                 size="small"
                                 disabled={!canToggleCheckIn}
-                                variant={isCheckedInForTargetDay ? 'outlined' : 'contained'}
-                                color={isCheckedInForTargetDay ? 'success' : 'primary'}
+                                variant={totalCheckedIn > 0 ? 'outlined' : 'contained'}
+                                color={totalCheckedIn > 0 ? 'success' : 'primary'}
                                 startIcon={
-                                  isCheckedInForTargetDay ? <CheckCircleIcon /> : <HowToRegIcon />
+                                  totalCheckedIn > 0 ? <CheckCircleIcon /> : <HowToRegIcon />
                                 }
-                                onClick={() =>
-                                  onToggleCheckIn(
-                                    booking.id,
-                                    !isCheckedInForTargetDay,
-                                    targetDay?.id,
-                                  )
-                                }
+                                onClick={() => {
+                                  if (!targetDay) return;
+                                  setCheckInTarget({ booking, day: targetDay, entitlement });
+                                  setCheckInDraft(currentQty);
+                                }}
                                 sx={{ width: '100%', whiteSpace: 'nowrap', minHeight: 44 }}
                               >
                                 {!targetDay
                                   ? 'Check-in closed'
                                   : !hasTicketForTargetDay
                                     ? `No ticket (${shortDay})`
-                                    : isCheckedInForTargetDay
-                                      ? `Checked In · ${shortDay} (Undo)`
-                                      : `Check in for ${shortDay}`}
+                                    : totalCheckedIn === 0
+                                      ? `Check in for ${shortDay}`
+                                      : totalCheckedIn < totalEntitled
+                                        ? `${totalCheckedIn}/${totalEntitled} checked in · ${shortDay}`
+                                        : `Checked In · ${shortDay}`}
                               </Button>
 
-                              {orderedProducts.map(({ prod, qty }) => {
+                                                            {orderedProducts.map(({ prod, qty }) => {
                                 const deliveredQty =
                                   booking.deliveredProductQuantities?.[prod.id] ??
                                   (booking.distributedProductIds?.includes(prod.id) ? qty : 0);
@@ -926,6 +1016,160 @@ export function VolunteerDoorBoard({
               : selectedPaymentMode === 'CASH'
                 ? 'Confirm Cash Payment'
                 : 'Proceed to Pay'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(checkInTarget)}
+        onClose={() => {
+          if (!savingCheckIn) setCheckInTarget(null);
+        }}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>
+          Check In — {checkInTarget ? formatShortDay(checkInTarget.day) : ''}
+        </DialogTitle>
+        <DialogContent dividers>
+          {checkInTarget && (
+            <Stack spacing={2}>
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700}>
+                  {checkInTarget.booking.confirmationCode} — {checkInTarget.booking.payer.fullName}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Booked for this night: {checkInTarget.entitlement.adults} adults,{' '}
+                  {checkInTarget.entitlement.children} children,{' '}
+                  {checkInTarget.entitlement.infants} infants (free). Counts are capped at
+                  these totals.
+                </Typography>
+              </Box>
+              {(
+                [
+                  ['adults', 'Adults'],
+                  ['children', 'Children'],
+                  ['infants', 'Under 5 (Free)'],
+                ] as const
+              ).map(([category, label]) => (
+                <Box
+                  key={category}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    p: 1.5,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Box>
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      {label}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Checked in: {checkInDraft[category]} / {checkInTarget.entitlement[category]}
+                    </Typography>
+                  </Box>
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <IconButton
+                      size="small"
+                      aria-label={`Decrease ${label}`}
+                      disabled={savingCheckIn || checkInDraft[category] <= 0}
+                      onClick={() =>
+                        setCheckInDraft((d) => ({
+                          ...d,
+                          [category]: Math.max(0, d[category] - 1),
+                        }))
+                      }
+                      sx={{ border: '1px solid', borderColor: 'divider', minWidth: 44, minHeight: 44 }}
+                    >
+                      <RemoveIcon fontSize="small" />
+                    </IconButton>
+                    <TextField
+                      size="small"
+                      value={String(checkInDraft[category])}
+                      aria-label={`${label} count`}
+                      disabled={savingCheckIn}
+                      inputProps={{ inputMode: 'numeric' }}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/[^0-9]/g, '');
+                        const n =
+                          digits === ''
+                            ? 0
+                            : Math.min(
+                                checkInTarget.entitlement[category],
+                                Number.parseInt(digits, 10),
+                              );
+                        setCheckInDraft((d) => ({ ...d, [category]: n }));
+                      }}
+                      sx={{
+                        width: 64,
+                        '& .MuiInputBase-input': { textAlign: 'center', fontWeight: 700 },
+                      }}
+                    />
+                    <IconButton
+                      size="small"
+                      aria-label={`Increase ${label}`}
+                      disabled={
+                        savingCheckIn ||
+                        checkInDraft[category] >= checkInTarget.entitlement[category]
+                      }
+                      onClick={() =>
+                        setCheckInDraft((d) => ({
+                          ...d,
+                          [category]: Math.min(
+                            checkInTarget.entitlement[category],
+                            d[category] + 1,
+                          ),
+                        }))
+                      }
+                      sx={{ border: '1px solid', borderColor: 'divider', minWidth: 44, minHeight: 44 }}
+                    >
+                      <AddIcon fontSize="small" />
+                    </IconButton>
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCheckInTarget(null)} disabled={savingCheckIn}>
+            Cancel
+          </Button>
+          {checkInTarget &&
+            currentDayQuantities(
+              checkInTarget.booking,
+              checkInTarget.day.id,
+              checkInTarget.entitlement,
+            ).adults +
+              currentDayQuantities(
+                checkInTarget.booking,
+                checkInTarget.day.id,
+                checkInTarget.entitlement,
+              ).children +
+              currentDayQuantities(
+                checkInTarget.booking,
+                checkInTarget.day.id,
+                checkInTarget.entitlement,
+              ).infants >
+              0 && (
+              <Button
+                color="error"
+                disabled={savingCheckIn}
+                onClick={() => void handleConfirmCheckIn({ adults: 0, children: 0, infants: 0 })}
+              >
+                Undo all for this night
+              </Button>
+            )}
+          <Button
+            variant="contained"
+            disabled={savingCheckIn}
+            onClick={() => void handleConfirmCheckIn(checkInDraft)}
+          >
+            {savingCheckIn ? 'Saving…' : 'Save check-in'}
           </Button>
         </DialogActions>
       </Dialog>
