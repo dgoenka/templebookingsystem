@@ -4,6 +4,8 @@ build/
 .env
 .env.local
 storage/
+!apps/api/src/modules/storage/
+!apps/api/src/modules/storage/**
 *.log
 .DS_Store
 coverage/
