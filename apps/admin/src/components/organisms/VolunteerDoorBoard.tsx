@@ -1,4 +1,7 @@
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -30,8 +33,12 @@ import {
   TableSortLabel,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FilterListIcon from '@mui/icons-material/FilterList';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HowToRegIcon from '@mui/icons-material/HowToReg';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
@@ -233,6 +240,12 @@ export function VolunteerDoorBoard({
     infants: 0,
   });
   const [savingCheckIn, setSavingCheckIn] = useState(false);
+  const theme = useTheme();
+  const isMobileLayout = useMediaQuery(theme.breakpoints.down('md'));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = [statusFilter, checkedInFilter, dayFilter].filter(
+    (v) => v && v !== 'ALL',
+  ).length;
 
   const handleConfirmDelivery = async () => {
     if (!deliveryTarget || !onToggleDistribute) return;
@@ -290,6 +303,56 @@ export function VolunteerDoorBoard({
       setPaying(false);
     }
   };
+
+  const filterFields = !isRegularVolunteer ? (
+    <>
+                <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Payment Status</InputLabel>
+                    <Select
+                      label="Payment Status"
+                      value={statusFilter}
+                      onChange={(e) => onStatusFilterChange(e.target.value)}
+                    >
+                      <MenuItem value="ALL">All</MenuItem>
+                      <MenuItem value="PAID">Paid</MenuItem>
+                      <MenuItem value="PENDING_COUNTER">Pay at Counter</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Check-In</InputLabel>
+                    <Select
+                      label="Check-In"
+                      value={checkedInFilter}
+                      onChange={(e) => onCheckedInFilterChange(e.target.value)}
+                    >
+                      <MenuItem value="ALL">All</MenuItem>
+                      <MenuItem value="true">Checked In</MenuItem>
+                      <MenuItem value="false">Not Checked In</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 4, md: 2.4 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Festival Night</InputLabel>
+                    <Select
+                      label="Festival Night"
+                      value={dayFilter}
+                      onChange={(e) => onDayFilterChange(e.target.value)}
+                    >
+                      <MenuItem value="ALL">All</MenuItem>
+                      {config.festivalDays.map((day) => (
+                        <MenuItem key={day.id} value={day.id}>
+                          {day.label}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+    </>
+  ) : null;
 
   return (
     <Stack spacing={3} sx={{ width: '100%', minWidth: 0 }}>
@@ -398,55 +461,45 @@ export function VolunteerDoorBoard({
                 </Stack>
               )}
             </Grid>
-            {!isRegularVolunteer && (
-              <>
-                <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Payment Status</InputLabel>
-                    <Select
-                      label="Payment Status"
-                      value={statusFilter}
-                      onChange={(e) => onStatusFilterChange(e.target.value)}
-                    >
-                      <MenuItem value="ALL">All</MenuItem>
-                      <MenuItem value="PAID">Paid</MenuItem>
-                      <MenuItem value="PENDING_COUNTER">Pay at Counter</MenuItem>
-                    </Select>
-                  </FormControl>
+            {!isRegularVolunteer &&
+              (isMobileLayout ? (
+                <Grid size={{ xs: 12 }}>
+                  <Accordion
+                    expanded={filtersOpen}
+                    onChange={(_, expanded) => setFiltersOpen(expanded)}
+                    elevation={0}
+                    sx={{
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: 1,
+                      '&:before': { display: 'none' },
+                    }}
+                  >
+                    <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-label="Door filters">
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <FilterListIcon fontSize="small" color="action" />
+                        <Typography variant="subtitle2" fontWeight={700}>
+                          Filters
+                        </Typography>
+                        {activeFilterCount > 0 && (
+                          <Chip
+                            size="small"
+                            color="primary"
+                            label={`${activeFilterCount} active`}
+                          />
+                        )}
+                      </Stack>
+                    </AccordionSummary>
+                    <AccordionDetails sx={{ p: 2, pt: 0 }}>
+                      <Grid container spacing={2}>
+                        {filterFields}
+                      </Grid>
+                    </AccordionDetails>
+                  </Accordion>
                 </Grid>
-                <Grid size={{ xs: 12, sm: 4, md: 2.3 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Check-In</InputLabel>
-                    <Select
-                      label="Check-In"
-                      value={checkedInFilter}
-                      onChange={(e) => onCheckedInFilterChange(e.target.value)}
-                    >
-                      <MenuItem value="ALL">All</MenuItem>
-                      <MenuItem value="true">Checked In</MenuItem>
-                      <MenuItem value="false">Not Checked In</MenuItem>
-                    </Select>
-                  </FormControl>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 4, md: 2.4 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Festival Night</InputLabel>
-                    <Select
-                      label="Festival Night"
-                      value={dayFilter}
-                      onChange={(e) => onDayFilterChange(e.target.value)}
-                    >
-                      <MenuItem value="ALL">All</MenuItem>
-                      {config.festivalDays.map((day) => (
-                        <MenuItem key={day.id} value={day.id}>
-                          {day.label}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Grid>
-              </>
-            )}
+              ) : (
+                filterFields
+              ))}
           </Grid>
         </CardContent>
       </Card>
