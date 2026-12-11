@@ -196,6 +196,11 @@ export const apiClient = {
     return request<BookingRecord>(`/bookings/${encodeURIComponent(code)}`);
   },
 
+  /** Direct URL for the signed .pkpass download (anchor navigation). */
+  getAppleWalletUrl(code: string): string {
+    return `${API_BASE}/bookings/${encodeURIComponent(code)}/wallet/apple`;
+  },
+
   /** Downloads the Apple Wallet pass (.pkpass) as a Blob. */
   async downloadApplePass(code: string): Promise<Blob> {
     const response = await fetch(

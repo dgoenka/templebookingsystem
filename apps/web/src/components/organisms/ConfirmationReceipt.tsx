@@ -46,7 +46,7 @@ export function ConfirmationReceipt({
   onBookAnother,
 }: ConfirmationReceiptProps) {
   const { t } = useTranslation();
-  const [walletBusy, setWalletBusy] = useState<'apple' | 'google' | null>(null);
+  const [walletBusy, setWalletBusy] = useState<'google' | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -133,24 +133,6 @@ export function ConfirmationReceipt({
   // Show the platform-native button; on desktop/other, show both.
   const showApple = isAppleDevice || !isAndroidDevice;
   const showGoogle = isAndroidDevice || !isAppleDevice;
-
-  const handleAppleWallet = async () => {
-    setWalletBusy('apple');
-    setWalletError(null);
-    try {
-      const blob = await apiClient.downloadApplePass(booking.confirmationCode);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `${booking.confirmationCode}.pkpass`;
-      anchor.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setWalletError(err instanceof Error ? err.message : 'Could not add to Apple Wallet.');
-    } finally {
-      setWalletBusy(null);
-    }
-  };
 
   const handleGoogleWallet = async () => {
     setWalletBusy('google');
@@ -306,16 +288,18 @@ export function ConfirmationReceipt({
             {t('confirmation.downloadReceipt')}
           </Button>
           {showApple && (
+            // Direct anchor navigation (not fetch+blob): iOS Safari only
+            // opens the Wallet install sheet for a user-gesture navigation
+            // to the .pkpass URL, not for async programmatic downloads.
             <Button
               variant="outlined"
               startIcon={<AppleIcon />}
-              onClick={handleAppleWallet}
-              disabled={walletBusy !== null}
+              component="a"
+              href={apiClient.getAppleWalletUrl(booking.confirmationCode)}
+              download={`${booking.confirmationCode}.pkpass`}
               sx={{ width: { xs: '100%', sm: 'auto' } }}
             >
-              {walletBusy === 'apple'
-                ? t('confirmation.walletPreparing')
-                : t('confirmation.addAppleWallet')}
+              {t('confirmation.addAppleWallet')}
             </Button>
           )}
           {showGoogle && (
