@@ -74,7 +74,7 @@ interface RequestOptions extends Omit<RequestInit, 'headers'> {
   skipAuthRedirect?: boolean;
 }
 
-async function request<T>(path: string, options?: RequestOptions): Promise<T> {
+async function requestOnce<T>(path: string, options?: RequestOptions): Promise<T> {
   const { headers, signal, skipAuthRedirect, ...rest } = options ?? {};
   const token = getStoredToken();
   const controller = new AbortController();
@@ -138,6 +138,30 @@ async function request<T>(path: string, options?: RequestOptions): Promise<T> {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', onAbort);
   }
+}
+
+/**
+ * Retries GETs on timeout/network failure — a sleeping free-tier API
+ * instance can take 30-60s to wake, longer than one request timeout.
+ * Mutations are not retried (not all are idempotent).
+ */
+async function request<T>(path: string, options?: RequestOptions): Promise<T> {
+  const method = (options?.method ?? 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 4 : 1;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await requestOnce<T>(path, options);
+    } catch (error) {
+      lastError = error;
+      if (options?.signal?.aborted) throw error;
+      const isTimeout = error instanceof StaffApiError && error.status === 0;
+      const isNetworkFailure = error instanceof TypeError;
+      if ((!isTimeout && !isNetworkFailure) || attempt === maxAttempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+    }
+  }
+  throw lastError;
 }
 
 export const staffApi = {

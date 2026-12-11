@@ -46,7 +46,7 @@ interface ApiErrorBody {
  * Generic JSON fetch wrapper with timeout, structured error extraction
  * (status + validation issues / field errors preserved for the UI).
  */
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function requestOnce<T>(path: string, options?: RequestInit): Promise<T> {
   const { headers, signal, ...rest } = options ?? {};
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -96,6 +96,36 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', onAbort);
   }
+}
+
+/**
+ * Retries transient failures from a sleeping free-tier API instance
+ * (spin-up can take 30-60s, longer than one request timeout). Only GETs
+ * and idempotency-keyed requests are retried — both replay safely.
+ */
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const method = (options?.method ?? 'GET').toUpperCase();
+  const headerKeys = Object.keys(
+    (options?.headers as Record<string, string> | undefined) ?? {},
+  );
+  const hasIdempotencyKey = headerKeys.some(
+    (k) => k.toLowerCase() === 'idempotency-key',
+  );
+  const maxAttempts = method === 'GET' || hasIdempotencyKey ? 4 : 1;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await requestOnce<T>(path, options);
+    } catch (error) {
+      lastError = error;
+      if (options?.signal?.aborted) throw error;
+      const isTimeout = error instanceof ApiError && error.status === 0;
+      const isNetworkFailure = error instanceof TypeError;
+      if ((!isTimeout && !isNetworkFailure) || attempt === maxAttempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+    }
+  }
+  throw lastError;
 }
 
 /** Strips server-managed fields before sending an update payload. */
