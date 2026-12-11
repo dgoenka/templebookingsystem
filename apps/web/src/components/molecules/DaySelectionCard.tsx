@@ -27,7 +27,7 @@ export interface DaySelectionCardProps {
  * Formats a `YYYY-MM-DD` festival date for display, e.g. "Wed, Oct 15".
  * Parsed as a local calendar date so the weekday never shifts by timezone.
  */
-function formatFestivalDate(date: string, locale: string): string {
+export function formatFestivalDate(date: string, locale: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return date;
   const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));

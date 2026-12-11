@@ -55,7 +55,7 @@ import {
 } from '../../utils/bookingProgress';
 import { formatCurrency } from '../atoms/PriceTag';
 import { SectionHeader } from '../atoms/SectionHeader';
-import { DaySelectionCard } from '../molecules/DaySelectionCard';
+import { DaySelectionCard, formatFestivalDate } from '../molecules/DaySelectionCard';
 import { PriceBreakdownList } from '../molecules/PriceBreakdownList';
 import { QuantityStepper } from '../molecules/QuantityStepper';
 
@@ -705,25 +705,12 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                     }}
                   >
                     <Checkbox checked={checked} color="primary" sx={{ p: 0.5 }} />
-                    <Box
-                      sx={{
-                        minWidth: 0,
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        justifyContent: 'space-between',
-                        gap: 1.5,
-                      }}
-                    >
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
                       <Typography variant="subtitle2" fontWeight={700} noWrap>
                         {day.label}
                       </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ flexShrink: 0 }}
-                      >
-                        {day.date}
+                      <Typography variant="subtitle2" fontWeight={700} noWrap>
+                        {formatFestivalDate(day.date, i18n.language)}
                       </Typography>
                     </Box>
                   </CardContent>
