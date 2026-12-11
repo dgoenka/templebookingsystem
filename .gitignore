@@ -8,3 +8,4 @@ storage/
 .DS_Store
 coverage/
 demo-output/
+*.tsbuildinfo

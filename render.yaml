@@ -56,7 +56,7 @@ services:
     name: temple-events-admin
     runtime: static
     branch: main
-    buildCommand: npm ci && npm run build:shared && npm run build:admin
+    buildCommand: npm ci --include=dev && npm run build:shared && npm run build:admin
     staticPublishPath: ./apps/admin/dist
     envVars:
       - key: VITE_API_URL
