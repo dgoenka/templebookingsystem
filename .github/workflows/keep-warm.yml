@@ -2,14 +2,14 @@ name: Keep Render API warm
 
 # Render free web services spin down after ~15 min without traffic and
 # take 30-60s to wake (longer than the frontend's per-request timeout).
-# Pinging /api/health every 10 min keeps the instance awake. Always-on
-# 24/7 is ~720-744 instance-hours/month, inside the 750 free hours.
-# Note: GitHub may delay scheduled runs under load, hence 10-min cadence
-# against a 15-min idle window; the frontend also retries GETs.
+# Pinging /api/health every 5 min keeps the instance awake (buffer
+# against GitHub schedule delays against the 15-min idle window).
+# Always-on 24/7 is ~720-744 instance-hours/month, inside the 750 free
+# hours. The frontend also retries GETs across any residual cold wake.
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
