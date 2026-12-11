@@ -25,7 +25,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         display: 'flex',
         flexDirection: 'column',
         bgcolor: 'background.default',
-        overflowX: 'hidden',
+        overflowX: 'clip', // clip (unlike hidden) creates no scroll container, so sticky children work
       }}
     >
       <Box
@@ -33,8 +33,8 @@ export function MainLayout({ children }: MainLayoutProps) {
         href="#main-content"
         sx={{
           position: 'absolute',
-          width: 1,
-          height: 1,
+          width: '1px',
+          height: '1px',
           overflow: 'hidden',
           clip: 'rect(0 0 0 0)',
           whiteSpace: 'nowrap',

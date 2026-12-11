@@ -4,13 +4,14 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
-import { Injectable, Logger, NotImplementedException, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotImplementedException, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { BookingRecord } from '@garba/shared';
 import { createSolidPng } from '../../common/png.util';
 import { createStoredZip } from '../../common/zip.util';
 import { FestivalConfigService } from '../config/config.service';
+import { STORAGE_PROVIDER, type IStorageProvider } from '../storage/storage.interface';
 import { BookingEntity } from './entities/booking.entity';
 import { Repository } from 'typeorm';
 
@@ -42,6 +43,11 @@ export class WalletService {
     private readonly bookingRepo: Repository<BookingEntity>,
     private readonly configService: FestivalConfigService,
     private readonly envConfig: ConfigService,
+    // Optional only so unit tests can construct the service bare; Nest
+    // always resolves the global provider in production.
+    @Optional()
+    @Inject(STORAGE_PROVIDER)
+    private readonly storageProvider?: IStorageProvider,
   ) {}
 
   private async loadBooking(confirmationCode: string): Promise<{
@@ -78,6 +84,72 @@ export class WalletService {
    * certificates on their free tier (1,000 passes/month); own certs always
    * take precedence when present. Returns the vendor response verbatim.
    */
+  /** In-flight WalletWallet creations by confirmation code (dedupe). */
+  private readonly walletPassInflight = new Map<
+    string,
+    Promise<{ applePass?: string; googleSaveUrl?: string }>
+  >();
+
+  private walletCacheKey(confirmationCode: string): string {
+    return `wallets/${confirmationCode}.json`;
+  }
+
+  /**
+   * A booking's wallet artifacts never change after confirmation (orders
+   * are immutable), so the vendor pass is created once per booking and
+   * cached in storage; repeat Apple/Google downloads reuse it without
+   * another vendor API call (each creation counts toward the quota).
+   */
+  private async createWalletWalletPassCached(
+    record: BookingRecord,
+    festivalName: string,
+  ): Promise<{ applePass?: string; googleSaveUrl?: string }> {
+    const code = record.confirmationCode;
+    if (this.storageProvider) {
+      try {
+        const raw = await this.storageProvider.getObject(this.walletCacheKey(code));
+        if (raw) {
+          const parsed = JSON.parse(raw.toString('utf8')) as {
+            applePass?: unknown;
+            googleSaveUrl?: unknown;
+          };
+          const applePass =
+            typeof parsed.applePass === 'string' && parsed.applePass ? parsed.applePass : undefined;
+          const googleSaveUrl =
+            typeof parsed.googleSaveUrl === 'string' && parsed.googleSaveUrl
+              ? parsed.googleSaveUrl
+              : undefined;
+          if (applePass || googleSaveUrl) return { applePass, googleSaveUrl };
+        }
+      } catch {
+        // Cache read failures must not block pass generation.
+      }
+    }
+    const inflight = this.walletPassInflight.get(code);
+    if (inflight) return inflight;
+    const promise = this.createWalletWalletPass(record, festivalName)
+      .then(async (created) => {
+        if (this.storageProvider) {
+          try {
+            await this.storageProvider.putObject(
+              this.walletCacheKey(code),
+              JSON.stringify(created),
+            );
+          } catch (err) {
+            this.logger.warn(
+              `Failed to cache wallet pass for ${code}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+        return created;
+      })
+      .finally(() => {
+        this.walletPassInflight.delete(code);
+      });
+    this.walletPassInflight.set(code, promise);
+    return promise;
+  }
+
   private walletWalletApiKey(): string | undefined {
     return this.envConfig.get<string>('WALLETWALLET_API_KEY')?.trim() || undefined;
   }
@@ -159,7 +231,7 @@ export class WalletService {
 
     if (!ownAppleCertsConfigured) {
       try {
-        const created = await this.createWalletWalletPass(record, festivalName);
+        const created = await this.createWalletWalletPassCached(record, festivalName);
         if (!created.applePass) throw new Error('WalletWallet response missing applePass');
         return Buffer.from(created.applePass, 'base64');
       } catch (error) {
@@ -304,7 +376,7 @@ export class WalletService {
 
     if (!ownGoogleIssuerConfigured) {
       try {
-        const created = await this.createWalletWalletPass(record, festivalName);
+        const created = await this.createWalletWalletPassCached(record, festivalName);
         if (!created.googleSaveUrl) throw new Error('WalletWallet response missing googleSaveUrl');
         return { saveUrl: created.googleSaveUrl };
       } catch (error) {

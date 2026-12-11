@@ -117,6 +117,49 @@ const CURRENCY_OPTIONS: { code: string; label: string }[] = (() => {
 })();
 
 /**
+ * Resolves a stored CMS image path to a loadable URL for the preview:
+ * absolute URLs pass through, /api/storage/* goes to the API origin, and
+ * site-relative paths (e.g. /images/...) go to the public website origin
+ * (VITE_WEB_PORTAL_URL, defaulting to the local dev website on localhost).
+ */
+function previewImageSrc(url: string | undefined): string {
+  if (!url) return '';
+  if (/^https?:\/\//.test(url)) return url;
+  const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
+  const apiOrigin = apiBase.replace(/\/api\/?$/, '');
+  if (url.startsWith('/api/storage/')) return `${apiOrigin}${url}`;
+  if (url.startsWith('/')) {
+    const configured = (
+      import.meta.env.VITE_WEB_PORTAL_URL as string | undefined
+    )?.replace(/\/$/, '');
+    const webOrigin =
+      configured ||
+      (window.location.hostname === 'localhost'
+        ? 'http://localhost:5173'
+        : window.location.origin);
+    return `${webOrigin}${url}`;
+  }
+  return url;
+}
+
+/** "Oct 12 – 20, 2026" style range for the preview, mirroring the home card. */
+function formatPreviewDateRange(days: { date: string }[]): string {
+  if (!days.length) return '';
+  const parse = (iso: string) => new Date(`${iso}T00:00:00`);
+  const fmt = (d: Date) =>
+    d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const first = parse(days[0].date);
+  const last = parse(days[days.length - 1].date);
+  if (Number.isNaN(first.getTime())) return days[0].date;
+  if (days.length === 1) return fmt(first);
+  const sameMonth =
+    first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth();
+  return sameMonth
+    ? `${first.toLocaleDateString('en-US', { month: 'short' })} ${first.getDate()} – ${last.getDate()}, ${last.getFullYear()}`
+    : `${fmt(first)} – ${fmt(last)}`;
+}
+
+/**
  * Organism allowing Admin users to configure all ticket prices, age thresholds,
  * currency, and active festival nights dynamically.
  */
@@ -437,17 +480,43 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
                 {previewConfig.heroImageUrl ? (
                   <Box
                     component="img"
-                    src={previewConfig.heroImageUrl}
+                    src={previewImageSrc(previewConfig.heroImageUrl)}
                     alt=""
                     sx={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 1 }}
+                  />
+                ) : null}
+                {previewConfig.shortTagline ? (
+                  <Chip
+                    size="small"
+                    color="primary"
+                    label={previewConfig.shortTagline}
+                    sx={{ alignSelf: 'flex-start' }}
                   />
                 ) : null}
                 <Typography variant="h6" fontWeight={800}>
                   {previewConfig.festivalName || 'Festival name'}
                 </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {formatPreviewDateRange(previewConfig.festivalDays)} ·{' '}
+                  {previewConfig.festivalDays.length} festival nights
+                </Typography>
                 {previewConfig.tagline ? (
                   <Typography variant="body2" color="text.secondary">
                     {previewConfig.tagline}
+                  </Typography>
+                ) : null}
+                {previewConfig.description ? (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {previewConfig.description}
                   </Typography>
                 ) : null}
                 <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
@@ -466,13 +535,27 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
                     label={`Per night ${formatCurrency(form.dayPassAdultPrice, form.currency)}`}
                   />
                 </Stack>
+                <Typography variant="caption" color="text.secondary">
+                  {`All-days: Adult ${formatCurrency(form.allDaysAdultPrice, form.currency)} · Child ${formatCurrency(form.allDaysChildPrice, form.currency)} — Per night: Adult ${formatCurrency(form.dayPassAdultPrice, form.currency)} · Child ${formatCurrency(form.dayPassChildPrice, form.currency)}${form.familyPassPrice ? ` — Family Pass ${formatCurrency(form.familyPassPrice, form.currency)}` : ''}`}
+                </Typography>
+                {(form.products ?? []).length > 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    {(form.products ?? [])
+                      .slice(0, 3)
+                      .map((prod) => `${prod.name} — ${formatCurrency(prod.price, form.currency)}`)
+                      .join(' · ')}
+                    {(form.products ?? []).length > 3
+                      ? ` · +${(form.products ?? []).length - 3} more`
+                      : ''}
+                  </Typography>
+                )}
                 {(previewConfig.galleryImageUrls ?? []).length > 0 && (
                   <Stack direction="row" spacing={1}>
                     {(previewConfig.galleryImageUrls ?? []).slice(0, 4).map((src, i) => (
                       <Box
                         key={i}
                         component="img"
-                        src={src}
+                        src={previewImageSrc(src)}
                         alt=""
                         sx={{ width: 72, height: 48, objectFit: 'cover', borderRadius: 1 }}
                       />

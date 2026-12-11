@@ -737,7 +737,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                   >
                     <Checkbox checked={checked} color="primary" sx={{ p: 0.5 }} />
                     <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography variant="subtitle2" fontWeight={700} noWrap>
+                      <Typography variant="subtitle2" fontWeight={700}>
                         {day.label}
                       </Typography>
                       <Typography variant="subtitle2" fontWeight={700} noWrap>
@@ -754,14 +754,6 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                           sx={{ mb: 0.5 }}
                         />
                       ) : null}
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {t('booking.fromPrice', {
-                          price: formatCurrency(
-                            day.adultPrice ?? config.dayPassAdultPrice,
-                            config.currency,
-                          ),
-                        })}
-                      </Typography>
                     </Box>
                   </CardContent>
                 </Card>
@@ -945,58 +937,44 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     );
   };
 
-  // Shared sticky total/nav bar (mobile + desktop): steps 1-2 only; on
-  // step 3 the itemised breakdown + Pay button already end the flow.
-  const stickyNavBar =
-    activeStep < 2 ? (
-      <Card variant="outlined" sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>
-        <CardContent
-          sx={{
-            p: 1.5,
-            '&:last-child': { pb: 1.5 },
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1.5,
-          }}
-        >
-          <Box>
-            <Typography variant="caption" color="text.secondary" display="block">
-              {t('booking.totalShort')}
-            </Typography>
-            <Typography
-              variant="subtitle1"
-              fontWeight={800}
-              color="primary.main"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              {formatCurrency(pricing.totalAmount, pricing.currency)}
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            {activeStep > 0 && (
-              <Button
-                variant="outlined"
-                size="medium"
-                startIcon={<ArrowBackIcon />}
-                onClick={() => goToStep(activeStep - 1)}
-              >
-                {t('booking.back')}
-              </Button>
-            )}
-            <Button
-              variant="contained"
-              size="medium"
-              endIcon={<ArrowForwardIcon />}
-              onClick={() => goToStep(activeStep + 1)}
-            >
-              {t('booking.next')}
-            </Button>
-          </Stack>
-        </CardContent>
-      </Card>
-    ) : null;
+  // Mobile-only nav toolbar: Back/Next only (no total — the breakdown and
+  // step totals already show it). Shown on every step; on the payment
+  // step only Back appears (Pay lives in the step content).
+  const stickyNavBar = (
+    <Card variant="outlined" sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>
+      <CardContent
+        sx={{
+          p: 1.5,
+          '&:last-child': { pb: 1.5 },
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: activeStep === 0 ? 'flex-end' : 'space-between',
+          gap: 1.5,
+        }}
+      >
+        {activeStep > 0 && (
+          <Button
+            variant="outlined"
+            size="medium"
+            startIcon={<ArrowBackIcon />}
+            onClick={() => goToStep(activeStep - 1)}
+          >
+            {t('booking.back')}
+          </Button>
+        )}
+        {activeStep < 2 && (
+          <Button
+            variant="contained"
+            size="medium"
+            endIcon={<ArrowForwardIcon />}
+            onClick={() => goToStep(activeStep + 1)}
+          >
+            {t('booking.next')}
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
 
   if (isMobile) {
     return (

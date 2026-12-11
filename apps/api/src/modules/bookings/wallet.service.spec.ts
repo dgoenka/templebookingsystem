@@ -30,7 +30,11 @@ function makeBooking(over: Row = {}): BookingEntity {
   });
 }
 
-function makeService(env: Record<string, string> = {}, bookings: BookingEntity[] = [makeBooking()]) {
+function makeService(
+  env: Record<string, string> = {},
+  bookings: BookingEntity[] = [makeBooking()],
+  storage?: unknown,
+) {
   const repo = {
     findOne: async (opts: { where: Row }) =>
       bookings.find((b) => b.confirmationCode === opts.where.confirmationCode) ?? null,
@@ -42,7 +46,12 @@ function makeService(env: Record<string, string> = {}, bookings: BookingEntity[]
     },
   };
   const envConfig = { get: (k: string) => env[k] } as never;
-  const service = new WalletService(repo as never, configService as never, envConfig);
+  const service = new WalletService(
+    repo as never,
+    configService as never,
+    envConfig,
+    storage as never,
+  );
   return { service, repo, configService };
 }
 
@@ -279,6 +288,115 @@ describe('WalletWallet fallback (no own certificates)', () => {
       assert.equal(urls[0], 'https://wallet.internal.example/api/passes');
     } finally {
       restoreFetch(orig);
+    }
+  });
+});
+
+describe('WalletWallet caching (one creation per booking)', () => {
+  class FakeWalletStorage {
+    objects = new Map<string, string>();
+    async getObject(key: string): Promise<Buffer | null> {
+      const v = this.objects.get(key);
+      return v === undefined ? null : Buffer.from(v, 'utf8');
+    }
+    async putObject(key: string, content: Buffer | string): Promise<string> {
+      this.objects.set(key, content.toString());
+      return key;
+    }
+    getProviderName(): string {
+      return 'local';
+    }
+  }
+
+  const stubFetchCounting = () => {
+    const orig = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return {
+        ok: true,
+        json: async () => ({
+          serialNumber: 'ser-cache',
+          applePass: Buffer.from('PK-CACHED').toString('base64'),
+          googleSaveUrl: 'https://pay.google.com/gp/v/save/cached',
+        }),
+      };
+    }) as never;
+    return { orig, count: () => calls };
+  };
+
+  it('reuses the cached pass on repeat Apple downloads (one vendor call total)', async () => {
+    const storage = new FakeWalletStorage();
+    const { orig, count } = stubFetchCounting();
+    try {
+      const { service } = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' }, undefined, storage);
+      const first = await service.getApplePass('GRB-TEST1234');
+      const second = await service.getApplePass('GRB-TEST1234');
+      assert.equal(first.toString(), 'PK-CACHED');
+      assert.equal(second.toString(), 'PK-CACHED');
+      assert.equal(count(), 1);
+      assert.ok(storage.objects.has('wallets/GRB-TEST1234.json'));
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+
+  it('Apple then Google share the single cached creation', async () => {
+    const storage = new FakeWalletStorage();
+    const { orig, count } = stubFetchCounting();
+    try {
+      const { service } = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' }, undefined, storage);
+      await service.getApplePass('GRB-TEST1234');
+      const { saveUrl } = await service.getGoogleWalletSaveUrl('GRB-TEST1234');
+      assert.equal(saveUrl, 'https://pay.google.com/gp/v/save/cached');
+      assert.equal(count(), 1);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+
+  it('cache survives a service restart (new instance, same storage)', async () => {
+    const storage = new FakeWalletStorage();
+    const { orig, count } = stubFetchCounting();
+    try {
+      const first = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' }, undefined, storage).service;
+      await first.getApplePass('GRB-TEST1234');
+      const restarted = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' }, undefined, storage).service;
+      const bytes = await restarted.getApplePass('GRB-TEST1234');
+      assert.equal(bytes.toString(), 'PK-CACHED');
+      assert.equal(count(), 1);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+
+  it('concurrent first requests share one in-flight creation', async () => {
+    const storage = new FakeWalletStorage();
+    const orig = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      await new Promise((r) => setTimeout(r, 30));
+      return {
+        ok: true,
+        json: async () => ({
+          serialNumber: 'ser-concurrent',
+          applePass: Buffer.from('PK-CONCURRENT').toString('base64'),
+          googleSaveUrl: 'https://pay.google.com/gp/v/save/concurrent',
+        }),
+      };
+    }) as never;
+    try {
+      const { service } = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' }, undefined, storage);
+      const [a, b] = await Promise.all([
+        service.getApplePass('GRB-TEST1234'),
+        service.getGoogleWalletSaveUrl('GRB-TEST1234'),
+      ]);
+      assert.equal(a.toString(), 'PK-CONCURRENT');
+      assert.equal(b.saveUrl, 'https://pay.google.com/gp/v/save/concurrent');
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = orig;
     }
   });
 });
