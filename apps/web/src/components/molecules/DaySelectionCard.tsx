@@ -102,7 +102,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
               alignItems: 'flex-start',
               gap: 1.5,
               minWidth: 0,
-              order: { xs: 2, sm: 1 },
+              order: { sm: 1 },
               flex: { xs: '1 1 auto', sm: '1 1 200px' },
             }}
           >
@@ -132,7 +132,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
               gap: 1,
               flexWrap: 'wrap',
               justifyContent: { xs: 'flex-start', sm: 'flex-end' },
-              order: { xs: 1, sm: 2 },
+              order: { xs: 2, sm: 2 },
               width: { xs: '100%', sm: 'auto' },
             }}
           >
