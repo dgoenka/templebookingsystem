@@ -1,0 +1,75 @@
+name: Deploy website to GitHub Pages
+
+# Hosts ONLY the public website (apps/web) on GitHub Pages at
+# https://dgoenka.github.io/templebookingsystem/
+# The API and staff portal run elsewhere (see DEPLOYMENT.md split-stack):
+# the website build bakes in the API URL from the PAGES_API_URL repo
+# variable, e.g. https://temple-api.onrender.com/api
+# Staff portal (apps/admin) is intentionally NOT deployed here: a Pages
+# site has one root, and the admin SPA needs its own origin/root.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guard API URL variable
+        if: ${{ vars.PAGES_API_URL == '' }}
+        run: |
+          echo "::error::Repo variable PAGES_API_URL is not set (e.g. https://temple-api.onrender.com/api). Set it under Settings > Secrets and variables > Actions > Variables."
+          exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Build website for GitHub Pages subpath
+        env:
+          VITE_BASE_PATH: /templebookingsystem/
+          VITE_API_URL: ${{ vars.PAGES_API_URL }}
+        run: npm run build:web
+
+      # GitHub Pages has no SPA rewrites: serving index.html for unknown
+      # paths makes BrowserRouter render the right route (e.g. /book/).
+      - name: SPA fallback for Pages
+        run: cp apps/web/dist/index.html apps/web/dist/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

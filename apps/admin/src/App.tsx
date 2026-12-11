@@ -133,7 +133,7 @@ export function App() {
     <ThemeProvider theme={staffTheme}>
       <CssBaseline />
       <AuthProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
           <StaffRouter />
         </BrowserRouter>
       </AuthProvider>

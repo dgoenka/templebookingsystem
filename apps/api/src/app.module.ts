@@ -54,16 +54,15 @@ export class HealthController {
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const password = config.get<string>('POSTGRES_PASSWORD');
-        if (isProduction() && !password) {
-          throw new Error('POSTGRES_PASSWORD must be set in production');
+        // Split-stack hosts (Neon/Render/Cloud SQL) provide one URL instead
+        // of discrete POSTGRES_* vars. When DATABASE_URL is set it wins.
+        const databaseUrl = config.get<string>('DATABASE_URL')?.trim();
+        if (isProduction() && !password && !databaseUrl) {
+          throw new Error(
+            'POSTGRES_PASSWORD or DATABASE_URL must be set in production',
+          );
         }
-        return {
-          type: 'postgres' as const,
-          host: config.get<string>('POSTGRES_HOST', 'localhost'),
-          port: Number(config.get<string>('POSTGRES_PORT', '5432')),
-          username: config.get<string>('POSTGRES_USER', 'garba_user'),
-          password: password ?? 'change_me_in_production',
-          database: config.get<string>('POSTGRES_DB', 'garba_booking'),
+        const common = {
           entities: [FestivalConfigEntity, BookingEntity, StaffUserEntity],
           // Schema auto-sync is a development convenience only; production
           // must use reviewed migrations (see production-schema.sql). For a
@@ -78,6 +77,40 @@ export class HealthController {
             idleTimeoutMillis: 30_000,
             connectionTimeoutMillis: 10_000,
           },
+        };
+        if (databaseUrl) {
+          // Managed Postgres (Neon pooled endpoint etc.) requires TLS.
+          // Enabled explicitly via DB_SSL=true or sslmode=require in the URL.
+          const sslRequired =
+            config.get<string>('DB_SSL') === 'true' ||
+            /sslmode=require/i.test(databaseUrl);
+          // TypeORM re-derives SSL from the URL's sslmode param and would
+          // override the option below, so strip it (and channel_binding,
+          // which node-postgres does not implement) before handing over.
+          let url = databaseUrl;
+          try {
+            const parsed = new URL(databaseUrl);
+            parsed.searchParams.delete('sslmode');
+            parsed.searchParams.delete('channel_binding');
+            url = parsed.toString();
+          } catch {
+            url = databaseUrl;
+          }
+          return {
+            type: 'postgres' as const,
+            url,
+            ssl: sslRequired ? { rejectUnauthorized: false } : false,
+            ...common,
+          };
+        }
+        return {
+          type: 'postgres' as const,
+          host: config.get<string>('POSTGRES_HOST', 'localhost'),
+          port: Number(config.get<string>('POSTGRES_PORT', '5432')),
+          username: config.get<string>('POSTGRES_USER', 'garba_user'),
+          password: password ?? 'change_me_in_production',
+          database: config.get<string>('POSTGRES_DB', 'garba_booking'),
+          ...common,
         };
       },
     }),

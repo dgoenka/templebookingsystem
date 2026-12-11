@@ -106,7 +106,8 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const port = Number(process.env.API_PORT ?? 3001);
+  // PaaS hosts (Render/Cloud Run/…) inject PORT; Docker/local use API_PORT.
+  const port = Number(process.env.API_PORT ?? process.env.PORT ?? 3001);
   await app.listen(port);
   logger.log(`Garba Booking API listening on http://localhost:${port}/api`);
   if (!isProduction()) {

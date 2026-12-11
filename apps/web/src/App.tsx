@@ -20,7 +20,7 @@ export function App() {
   return (
     <ThemeProvider theme={festivalTheme}>
       <CssBaseline />
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
         <MainLayout>
           <ErrorBoundary>
             <Suspense

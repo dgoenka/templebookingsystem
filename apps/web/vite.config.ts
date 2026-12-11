@@ -2,7 +2,12 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// GitHub Pages project sites serve under /<repo>/ — set VITE_BASE_PATH in
+// that build (see .github/workflows/pages.yml). Local/Docker/Vercel keep '/'.
+const basePath = process.env.VITE_BASE_PATH ?? '/';
+
 export default defineConfig({
+  base: basePath,
   plugins: [react()],
   build: {
     rollupOptions: {

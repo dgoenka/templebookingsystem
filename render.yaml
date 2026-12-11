@@ -1,0 +1,63 @@
+# Render Blueprint for the split-stack deployment.
+# Database: Neon Postgres (DATABASE_URL, sync:false — set in dashboard).
+# Website: GitHub Pages (.github/workflows/pages.yml), not Render.
+# Apply: Render Dashboard -> New -> Blueprint -> select this repo, or
+# keep the services created from this spec in sync manually.
+services:
+  - type: web
+    name: temple-events-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_POOL_MAX
+        value: "5"
+      # Schema + seed were initialised in Neon on 2026-12-11; keep off.
+      - key: DB_SYNCHRONIZE
+        value: "false"
+      - key: SEED_ENABLED
+        value: "false"
+      - key: AUTH_JWT_SECRET
+        sync: false
+      - key: SEED_ADMIN_EMAIL
+        value: admin@templeevents.local
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_VOLUNTEER_EMAIL
+        value: volunteer@templeevents.local
+      - key: SEED_VOLUNTEER_PASSWORD
+        sync: false
+      - key: SEED_SENIOR_VOLUNTEER_EMAIL
+        value: senior.volunteer@templeevents.local
+      - key: SEED_SENIOR_VOLUNTEER_PASSWORD
+        sync: false
+      - key: CORS_ORIGIN
+        value: https://dgoenka.github.io,https://temple-events-admin.onrender.com
+      - key: WEB_PORTAL_URL
+        value: https://dgoenka.github.io/templebookingsystem
+      - key: ADMIN_PORTAL_URL
+        value: https://temple-events-admin.onrender.com
+      - key: API_PUBLIC_URL
+        value: https://temple-events-api.onrender.com
+      - key: STORAGE_PROVIDER
+        value: local
+  - type: web
+    name: temple-events-admin
+    runtime: static
+    branch: main
+    buildCommand: npm ci && npm run build:shared && npm run build:admin
+    staticPublishPath: ./apps/admin/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://temple-events-api.onrender.com/api

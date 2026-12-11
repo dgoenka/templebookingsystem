@@ -2,7 +2,11 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// See apps/web/vite.config.ts — env-gated base for subpath static hosting.
+const basePath = process.env.VITE_BASE_PATH ?? '/';
+
 export default defineConfig({
+  base: basePath,
   plugins: [react()],
   build: {
     rollupOptions: {
