@@ -501,11 +501,11 @@ export function VolunteerDoorBoard({
             }}
           >
             <colgroup>
-              <col style={{ width: '16%' }} />
               <col style={{ width: '20%' }} />
-              <col style={{ width: '23%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '31%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '19%' }} />
+              <col style={{ width: '9%' }} />
+              <col style={{ width: '32%' }} />
             </colgroup>
             <TableHead sx={{ display: { xs: 'none', md: 'table-header-group' } }}>
               <TableRow
@@ -576,41 +576,53 @@ export function VolunteerDoorBoard({
                   >
                     <TableCell
                       sx={(theme) => ({
-                        whiteSpace: 'nowrap',
+                        whiteSpace: 'normal',
                         [theme.breakpoints.down('md')]: {
                           display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: 1,
+                          flexDirection: 'column',
+                          alignItems: 'flex-start',
+                          justifyContent: 'flex-start',
+                          gap: 0.5,
                           p: 0,
                           borderBottom: 'none',
                         },
                       })}
                     >
-                      <Typography fontWeight={800} color="primary.main">
+                      <Typography
+                        fontWeight={800}
+                        color="primary.main"
+                        sx={{ overflowWrap: 'anywhere', wordBreak: 'break-word', lineHeight: 1.35 }}
+                      >
                         {booking.confirmationCode}
                       </Typography>
-                      <Box sx={{ mt: { xs: 0, md: 0.5 } }}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1,
+                          flexWrap: 'wrap',
+                          mt: 0.5,
+                        }}
+                      >
                         <StatusChip status={booking.status} />
+                        {isAdmin && booking.paymentMethod !== 'COUNTER_RESERVED' && (
+                          <>
+                            <Typography variant="caption" color="text.secondary">
+                              Mode: {PAYMENT_MODE_LABELS[booking.paymentMethod] ?? booking.paymentMethod}
+                            </Typography>
+                            {booking.paymentMethod === 'CASH' &&
+                              (booking.paidByFullName || booking.paidByUsername) && (
+                                <Typography variant="caption" color="primary.dark">
+                                  Collected by:{' '}
+                                  {booking.paidByFullName ?? booking.paidByUsername}
+                                  {booking.paidByFullName && booking.paidByUsername
+                                    ? ` (@${booking.paidByUsername})`
+                                    : ''}
+                                </Typography>
+                              )}
+                          </>
+                        )}
                       </Box>
-                      {isAdmin && booking.paymentMethod !== 'COUNTER_RESERVED' && (
-                        <Box sx={{ mt: { xs: 0, md: 0.5 } }}>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            Mode: {PAYMENT_MODE_LABELS[booking.paymentMethod] ?? booking.paymentMethod}
-                          </Typography>
-                          {booking.paymentMethod === 'CASH' &&
-                            (booking.paidByFullName || booking.paidByUsername) && (
-                              <Typography variant="caption" color="primary.dark" display="block">
-                                Collected by:{' '}
-                                {booking.paidByFullName ?? booking.paidByUsername}
-                                {booking.paidByFullName && booking.paidByUsername
-                                  ? ` (@${booking.paidByUsername})`
-                                  : ''}
-                              </Typography>
-                            )}
-                        </Box>
-                      )}
                     </TableCell>
                     <TableCell
                       sx={(theme) => ({
@@ -647,7 +659,7 @@ export function VolunteerDoorBoard({
                     </TableCell>
                     <TableCell
                       sx={(theme) => ({
-                        whiteSpace: 'nowrap',
+                        whiteSpace: 'normal',
                         [theme.breakpoints.down('md')]: {
                           display: 'block',
                           whiteSpace: 'normal',
@@ -670,6 +682,15 @@ export function VolunteerDoorBoard({
                             label={`${item.quantity}× ${item.productName ?? LINE_ITEM_LABELS[item.key] ?? item.key}${
                               item.dayLabel ? ` (${item.dayLabel.split(' - ')[0]})` : ''
                             }`}
+                                                      sx={{
+                              height: 'auto',
+                              '& .MuiChip-label': {
+                                whiteSpace: 'normal',
+                                height: 'auto',
+                                py: 0.25,
+                                lineHeight: 1.3,
+                              },
+                            }}
                           />
                         ))}
                       </Stack>

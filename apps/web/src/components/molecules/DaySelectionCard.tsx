@@ -82,7 +82,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
           }}
           sx={{
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'space-between',
             cursor: 'pointer',
             gap: 1,
@@ -118,7 +118,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
           <Box
             sx={{
               display: 'flex',
-              alignItems: 'center',
+              alignItems: 'flex-start',
               gap: 1,
               flexWrap: 'wrap',
               justifyContent: 'flex-end',
