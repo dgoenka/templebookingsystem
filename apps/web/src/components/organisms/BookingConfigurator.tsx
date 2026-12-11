@@ -156,6 +156,12 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
   // refresh replays the original booking instead of duplicating it.
   const idempotencyKeyRef = useRef<string | null>(initialProgress?.idempotencyKey ?? null);
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (errorMessages.length > 0) {
+      errorSummaryRef.current?.focus();
+    }
+  }, [errorMessages]);
 
   useEffect(() => {
     // Debounced: typing fires this per keystroke; storage writes are cheap
@@ -292,6 +298,28 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
+
+    // Move focus to the newly expanded step heading (desktop accordions)
+  // so keyboard/screen-reader users land on the step they advanced to.
+  const prevActiveStepRef = useRef(activeStep);
+  useEffect(() => {
+    if (isMobile) {
+      prevActiveStepRef.current = activeStep;
+      return;
+    }
+    if (prevActiveStepRef.current === activeStep) return;
+    prevActiveStepRef.current = activeStep;
+    const el = document.getElementById(`booking-step-${activeStep}-summary`);
+    if (el) {
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+        block: 'start',
+      });
+    }
+  }, [activeStep, isMobile]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -691,7 +719,10 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                   sx={{
                     cursor: 'pointer',
                     borderColor: checked ? 'primary.main' : 'divider',
+                    borderLeftWidth: checked ? 4 : 1,
+                    borderLeftStyle: 'solid',
                     bgcolor: checked ? 'rgba(184, 59, 29, 0.04)' : 'background.paper',
+                    transition: 'border-color 0.15s ease',
                   }}
                 >
                   <CardContent
@@ -711,6 +742,25 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
                       </Typography>
                       <Typography variant="subtitle2" fontWeight={700} noWrap>
                         {formatFestivalDate(day.date, i18n.language)}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
+                      {day.isOpenForCheckIn && day.isActive ? (
+                        <Chip
+                          size="small"
+                          color="success"
+                          variant="outlined"
+                          label={t('booking.gateOpen')}
+                          sx={{ mb: 0.5 }}
+                        />
+                      ) : null}
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {t('booking.fromPrice', {
+                          price: formatCurrency(
+                            day.adultPrice ?? config.dayPassAdultPrice,
+                            config.currency,
+                          ),
+                        })}
                       </Typography>
                     </Box>
                   </CardContent>
@@ -765,7 +815,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
           <PriceBreakdownList pricing={pricing} config={config} />
 
           {errorMessages.length > 0 && (
-            <Alert severity="error" sx={{ mt: 2 }}>
+            <Alert severity="error" role="alert" ref={errorSummaryRef} tabIndex={-1} sx={{ mt: 2, '&:focus': { outline: 'none' } }}>
               <Stack spacing={0.5}>
                 {errorMessages.map((msg, idx) => (
                   <Typography key={idx} variant="body2">
@@ -895,6 +945,59 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
     );
   };
 
+  // Shared sticky total/nav bar (mobile + desktop): steps 1-2 only; on
+  // step 3 the itemised breakdown + Pay button already end the flow.
+  const stickyNavBar =
+    activeStep < 2 ? (
+      <Card variant="outlined" sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>
+        <CardContent
+          sx={{
+            p: 1.5,
+            '&:last-child': { pb: 1.5 },
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1.5,
+          }}
+        >
+          <Box>
+            <Typography variant="caption" color="text.secondary" display="block">
+              {t('booking.totalShort')}
+            </Typography>
+            <Typography
+              variant="subtitle1"
+              fontWeight={800}
+              color="primary.main"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              {formatCurrency(pricing.totalAmount, pricing.currency)}
+            </Typography>
+          </Box>
+          <Stack direction="row" spacing={1}>
+            {activeStep > 0 && (
+              <Button
+                variant="outlined"
+                size="medium"
+                startIcon={<ArrowBackIcon />}
+                onClick={() => goToStep(activeStep - 1)}
+              >
+                {t('booking.back')}
+              </Button>
+            )}
+            <Button
+              variant="contained"
+              size="medium"
+              endIcon={<ArrowForwardIcon />}
+              onClick={() => goToStep(activeStep + 1)}
+            >
+              {t('booking.next')}
+            </Button>
+          </Stack>
+        </CardContent>
+      </Card>
+    ) : null;
+
   if (isMobile) {
     return (
       <Box component="form" onSubmit={handleSubmit} noValidate>
@@ -943,55 +1046,9 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
           {activeStep === 1 && step2TicketsContent}
           {activeStep === 2 && step3PaymentContent}
 
-          {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
+          {stepWarning && <Alert severity="warning" role="alert">{stepWarning}</Alert>}
 
-          {/* Sticky total/nav bar: steps 1–2 only. On step 3 the itemized
-              breakdown + Pay button already end the flow, so no bar. */}
-          {activeStep < 2 && (
-          <Card variant="outlined" sx={{ position: 'sticky', bottom: 8, zIndex: 2 }}>
-            <CardContent
-              sx={{
-                p: 1.5,
-                '&:last-child': { pb: 1.5 },
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1.5,
-              }}
-            >
-              <Box>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  {t('booking.totalShort')}
-                </Typography>
-                <Typography variant="subtitle1" fontWeight={800} color="primary.main">
-                  {formatCurrency(pricing.totalAmount, pricing.currency)}
-                </Typography>
-              </Box>
-              <Stack direction="row" spacing={1}>
-                {activeStep > 0 && (
-                  <Button
-                    variant="outlined"
-                    size="medium"
-                    startIcon={<ArrowBackIcon />}
-                    onClick={() => goToStep(activeStep - 1)}
-                  >
-                    {t('booking.back')}
-                  </Button>
-                )}
-                {activeStep < 2 && (
-                  <Button
-                    variant="contained"
-                    size="medium"
-                    endIcon={<ArrowForwardIcon />}
-                    onClick={() => goToStep(activeStep + 1)}
-                  >
-                    {t('booking.next')}
-                  </Button>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-          )}
+          {stickyNavBar}
         </Stack>
       </Box>
     );
@@ -1002,7 +1059,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
       <Stack spacing={2}>
         {resumeAlert}
         <Accordion expanded={activeStep === 0} onChange={() => goToStep(0)}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <AccordionSummary id={`booking-step-0-summary`} tabIndex={-1} sx={{ '&:focus': { outline: 'none' } }} expandIcon={<ExpandMoreIcon />}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
               <Typography variant="h6" fontWeight={700}>
                 {t('booking.step1Title')}
@@ -1027,7 +1084,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
         </Accordion>
 
         <Accordion expanded={activeStep === 1} onChange={() => goToStep(1)}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <AccordionSummary id={`booking-step-1-summary`} tabIndex={-1} sx={{ '&:focus': { outline: 'none' } }} expandIcon={<ExpandMoreIcon />}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
               <Typography variant="h6" fontWeight={700}>
                 {t('booking.step2Title')}
@@ -1055,7 +1112,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
         </Accordion>
 
         <Accordion expanded={activeStep === 2} onChange={() => goToStep(2)}>
-          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <AccordionSummary id={`booking-step-2-summary`} tabIndex={-1} sx={{ '&:focus': { outline: 'none' } }} expandIcon={<ExpandMoreIcon />}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1.5 }}>
               <Typography variant="h6" fontWeight={700}>
                 {t('booking.step3Title')}
@@ -1088,7 +1145,7 @@ export function BookingConfigurator({ config, onBookingConfirmed }: BookingConfi
           </AccordionDetails>
         </Accordion>
 
-        {stepWarning && <Alert severity="warning">{stepWarning}</Alert>}
+        {stepWarning && <Alert severity="warning" role="alert">{stepWarning}</Alert>}
       </Stack>
     </Box>
   );

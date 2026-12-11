@@ -17,6 +17,7 @@ import {
   IconButton,
   Link,
   Paper,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -29,6 +30,8 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SearchIcon from '@mui/icons-material/Search';
 import {
   resolveLocalizedEventConfig,
@@ -130,6 +133,7 @@ export function HomePage() {
   const [readMoreEvent, setReadMoreEvent] = useState<FestivalPricingConfig | null>(null);
   const [readMoreOpen, setReadMoreOpen] = useState(false);
   const [gallerySlide, setGallerySlide] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
   const [drawerDragY, setDrawerDragY] = useState(0);
   const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
   const dragStartYRef = useRef<number | null>(null);
@@ -150,17 +154,19 @@ export function HomePage() {
     );
     if (gallery.length <= 1) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (carouselPaused) return;
     const id = setInterval(() => {
       if (galleryDragStartRef.current !== null || galleryHoverRef.current) return;
       setGallerySlide((prev) => (prev + 1) % gallery.length);
     }, 3000);
     return () => clearInterval(id);
-  }, [readMoreOpen, readMoreEvent, gallerySlide]);
+  }, [readMoreOpen, readMoreEvent, gallerySlide, carouselPaused]);
 
   const openReadMore = (ev: FestivalPricingConfig) => {
     setDrawerDragY(0);
     setIsDraggingDrawer(false);
     setGallerySlide(0);
+    setCarouselPaused(false);
     setGalleryDragOffset(0);
     setReadMoreEvent(ev);
     setReadMoreOpen(true);
@@ -241,9 +247,15 @@ export function HomePage() {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress />
-      </Box>
+      <Stack spacing={2} aria-busy="true">
+        <Skeleton variant="rectangular" height={220} sx={{ borderRadius: 2 }} />
+        <Skeleton variant="text" width="60%" height={40} />
+        <Skeleton variant="text" width="40%" />
+        <Skeleton variant="rectangular" height={120} sx={{ borderRadius: 2 }} />
+        <Typography variant="body2" color="text.secondary" align="center">
+          {t('booking.wakingUp')}
+        </Typography>
+      </Stack>
     );
   }
 
@@ -849,6 +861,28 @@ export function HomePage() {
                           color: '#FFFFFF',
                         }}
                       />
+                      <IconButton
+                        size="small"
+                        aria-label={
+                          carouselPaused ? t('booking.playCarousel') : t('booking.pauseCarousel')
+                        }
+                        aria-pressed={carouselPaused}
+                        onClick={() => setCarouselPaused((p) => !p)}
+                        sx={{
+                          position: 'absolute',
+                          right: 8,
+                          bottom: 8,
+                          bgcolor: 'rgba(0, 0, 0, 0.5)',
+                          color: '#FFFFFF',
+                          '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.72)' },
+                        }}
+                      >
+                        {carouselPaused ? (
+                          <PlayArrowIcon fontSize="small" />
+                        ) : (
+                          <PauseIcon fontSize="small" />
+                        )}
+                      </IconButton>
                     </>
                   )}
                 </Box>

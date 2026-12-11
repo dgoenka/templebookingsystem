@@ -42,6 +42,40 @@ export function VolunteerDoorPage() {
 
   const bookingsRequestRef = useRef(0);
 
+  // Screen-reader announcements for gate actions + persisted recent scans.
+  const [announcement, setAnnouncement] = useState('');
+  const [recentScans, setRecentScans] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('garba_recent_scans');
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((c): c is string => typeof c === 'string').slice(0, 5)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const rememberScan = useCallback((code: string) => {
+    const normalized = code.trim().toUpperCase();
+    if (!normalized) return;
+    setRecentScans((prev) => {
+      const next = [normalized, ...prev.filter((c) => c !== normalized)].slice(0, 5);
+      try {
+        window.localStorage.setItem('garba_recent_scans', JSON.stringify(next));
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+  }, []);
+  const buzz = () => {
+    try {
+      navigator.vibrate?.(25);
+    } catch {
+      /* vibration unsupported */
+    }
+  };
+
   // Debounce search typing (300ms) so each keystroke doesn't hit the API.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -151,6 +185,12 @@ export function VolunteerDoorPage() {
     try {
       const updated = await staffApi.setCheckIn(bookingId, nextCheckedIn, dayId);
       patchBooking(updated);
+      setAnnouncement(
+        nextCheckedIn
+          ? `Checked in booking ${updated.confirmationCode}`
+          : `Check-in removed for booking ${updated.confirmationCode}`,
+      );
+      buzz();
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update check-in');
@@ -170,6 +210,10 @@ export function VolunteerDoorPage() {
         deliveredQuantity,
       );
       patchBooking(updated);
+      setAnnouncement(
+        `Delivery updated for booking ${updated.confirmationCode}: ${deliveredQuantity} delivered`,
+      );
+      buzz();
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update product distribution');
@@ -184,6 +228,8 @@ export function VolunteerDoorPage() {
     try {
       const updated = await staffApi.markPaid(bookingId, paymentMethod);
       patchBooking(updated);
+      setAnnouncement(`Payment recorded for booking ${updated.confirmationCode}`);
+      buzz();
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to mark booking as paid');
@@ -211,6 +257,20 @@ export function VolunteerDoorPage() {
         </Typography>
       </Box>
 
+      <Box
+        aria-live="polite"
+        aria-atomic="true"
+        sx={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clip: 'rect(0 0 0 0)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {announcement}
+      </Box>
       {error && <Alert severity="error">{error}</Alert>}
       {eventsError && <Alert severity="warning">{eventsError}</Alert>}
 
@@ -261,6 +321,8 @@ export function VolunteerDoorPage() {
         onToggleDistribute={handleToggleDistribute}
         onMarkPaid={handleMarkPaid}
         onFind={() => void fetchBookings()}
+        recentScans={recentScans}
+        onRecentScan={rememberScan}
       />
     </Stack>
   );

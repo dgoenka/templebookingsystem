@@ -21,8 +21,10 @@ export const festivalTheme = createTheme({
       contrastText: '#FFFFFF',
     },
     warning: {
-      main: '#D98200', // Marigold Gold
-      contrastText: '#1F1400',
+      // Darkened marigold: #D98200 was only 2.85:1 on the ivory background;
+      // this keeps the hue at 4.85:1 (WCAG AA for normal text).
+      main: '#9E6200',
+      contrastText: '#FFFFFF',
     },
     success: {
       main: '#1B7A43',
@@ -60,6 +62,25 @@ export const festivalTheme = createTheme({
     borderRadius: 8,
   },
   components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        // Respect reduced-motion OS settings: no auto-animations/transitions.
+        '@media (prefers-reduced-motion: reduce)': {
+          '*, *::before, *::after': {
+            animationDuration: '0.01ms !important',
+            animationIterationCount: '1 !important',
+            transitionDuration: '0.01ms !important',
+            scrollBehavior: 'auto !important',
+          },
+        },
+        // Indic scripts need taller line-height so vowel signs don't clip.
+        // <html lang> is kept in sync by i18n (see i18n/index.ts).
+        'html[lang^="hi"] body, html[lang^="bn"] body, html[lang^="gu"] body, html[lang^="ta"] body, html[lang^="te"] body, html[lang^="kn"] body, html[lang^="ml"] body':
+          {
+            lineHeight: 1.7,
+          },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {

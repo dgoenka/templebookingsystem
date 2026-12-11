@@ -28,8 +28,51 @@ export function MainLayout({ children }: MainLayoutProps) {
         overflowX: 'hidden',
       }}
     >
+      <Box
+        component="a"
+        href="#main-content"
+        sx={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clip: 'rect(0 0 0 0)',
+          whiteSpace: 'nowrap',
+          '&:focus': {
+            width: 'auto',
+            height: 'auto',
+            overflow: 'visible',
+            clip: 'auto',
+            position: 'fixed',
+            top: 8,
+            left: 8,
+            zIndex: 9999,
+            bgcolor: 'primary.main',
+            color: 'primary.contrastText',
+            px: 2,
+            py: 1,
+            borderRadius: 1,
+            fontWeight: 700,
+            textDecoration: 'none',
+          },
+        }}
+      >
+        {t('app.skipToContent')}
+      </Box>
       <Navbar />
-      <Container maxWidth="lg" component="main" sx={{ width: '100%', flexGrow: 1, px: { xs: 1.5, sm: 3 }, py: { xs: 1.25, sm: 4 } }}>
+      <Container
+        maxWidth="lg"
+        component="main"
+        id="main-content"
+        tabIndex={-1}
+        sx={{
+          width: '100%',
+          flexGrow: 1,
+          px: { xs: 1.5, sm: 3 },
+          py: { xs: 1.25, sm: 4 },
+          '&:focus': { outline: 'none' },
+        }}
+      >
         {children}
       </Container>
       <Box

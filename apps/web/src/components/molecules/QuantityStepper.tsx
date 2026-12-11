@@ -1,4 +1,5 @@
-import { Box, IconButton, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, IconButton, TextField, Typography } from '@mui/material';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 
@@ -31,6 +32,24 @@ export function QuantityStepper({
   const decrement = () => onChange(Math.max(0, value - 1));
   const increment = () => onChange(Math.min(max, value + 1));
 
+  // Direct numeric entry for group bookings: while focused, draft text is
+  // shown verbatim (digits only); blur/Enter commits the clamped value.
+  const [draft, setDraft] = useState<string | null>(null);
+  const handleDraftChange = (raw: string) => {
+    const digits = raw.replace(/[^0-9]/g, '');
+    if (digits === '') {
+      setDraft('');
+      return;
+    }
+    const next = Math.min(max, Math.max(0, Number.parseInt(digits, 10)));
+    onChange(next);
+    setDraft(String(next));
+  };
+  const commitDraft = () => {
+    if (draft === '') onChange(0);
+    setDraft(null);
+  };
+
   return (
     <Box
       sx={{
@@ -58,27 +77,43 @@ export function QuantityStepper({
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <IconButton
           color="primary"
-          size="small"
           onClick={decrement}
           disabled={value <= 0}
           aria-label={`Decrease ${label}`}
+          sx={{ minWidth: 44, minHeight: 44 }}
         >
           <RemoveCircleOutlineIcon />
         </IconButton>
-        <Typography
-          variant="body1"
-          fontWeight={700}
-          sx={{ minWidth: 28, textAlign: 'center' }}
-          aria-live="polite"
-        >
-          {value}
-        </Typography>
+        <TextField
+          size="small"
+          value={draft ?? String(value)}
+          onChange={(e) => handleDraftChange(e.target.value)}
+          onFocus={() => setDraft(String(value))}
+          onBlur={commitDraft}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          }}
+          inputProps={{
+            inputMode: 'numeric',
+            pattern: '[0-9]*',
+            'aria-label': label,
+            autoComplete: 'off',
+          }}
+          sx={{
+            width: 64,
+            '& .MuiInputBase-input': {
+              textAlign: 'center',
+              fontWeight: 700,
+              py: 1.25,
+            },
+          }}
+        />
         <IconButton
           color="primary"
-          size="small"
           onClick={increment}
           disabled={value >= max}
           aria-label={`Increase ${label}`}
+          sx={{ minWidth: 44, minHeight: 44 }}
         >
           <AddCircleOutlineIcon />
         </IconButton>

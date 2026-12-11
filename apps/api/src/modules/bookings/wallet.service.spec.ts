@@ -170,3 +170,115 @@ describe('WalletService configured paths', () => {
     );
   });
 });
+
+describe('WalletWallet fallback (no own certificates)', () => {
+  const restoreFetch = (orig: typeof fetch) => {
+    globalThis.fetch = orig;
+  };
+
+  it('Apple: returns the vendor .pkpass bytes and posts the booking pass payload', async () => {
+    const orig = globalThis.fetch;
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return {
+        ok: true,
+        json: async () => ({
+          serialNumber: 'ser-1',
+          applePass: Buffer.from('PK-BYTES').toString('base64'),
+          googleSaveUrl: 'https://pay.google.com/gpay/save/xyz',
+        }),
+      };
+    }) as never;
+    try {
+      const { service } = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' });
+      const bytes = await service.getApplePass('GRB-TEST1234');
+      assert.equal(bytes.toString(), 'PK-BYTES');
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, 'https://api.walletwallet.dev/api/passes');
+      const headers = calls[0].init.headers as Record<string, string>;
+      assert.equal(headers.Authorization, 'Bearer ww_test_key');
+      const body = JSON.parse(calls[0].init.body as string);
+      assert.equal(body.barcodeValue, 'GRB-TEST1234');
+      assert.equal(body.barcodeFormat, 'QR');
+      assert.equal(body.logoText, 'Temple Festival');
+      assert.equal(body.primaryFields[0].value, 'GRB-TEST1234');
+    } finally {
+      restoreFetch(orig);
+    }
+  });
+
+  it('Apple: vendor HTTP failure degrades to the graceful 501 (no crash)', async () => {
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: false, status: 500, json: async () => ({}) })) as never;
+    try {
+      const { service } = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' });
+      await notImpl(
+        service.getApplePass('GRB-TEST1234'),
+        'could not be generated (wallet service error)',
+      );
+    } finally {
+      restoreFetch(orig);
+    }
+  });
+
+  it('Google: returns the vendor googleSaveUrl without any Google issuer envs', async () => {
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async () => ({
+      ok: true,
+      json: async () => ({ googleSaveUrl: 'https://pay.google.com/gpay/save/vendor-link' }),
+    })) as never;
+    try {
+      const { service } = makeService({ WALLETWALLET_API_KEY: 'ww_test_key' });
+      const { saveUrl } = await service.getGoogleWalletSaveUrl('GRB-TEST1234');
+      assert.equal(saveUrl, 'https://pay.google.com/gpay/save/vendor-link');
+    } finally {
+      restoreFetch(orig);
+    }
+  });
+
+  it('Own Apple certificates take precedence: WalletWallet is never called', async () => {
+    const orig = globalThis.fetch;
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return { ok: true, json: async () => ({}) };
+    }) as never;
+    try {
+      const { service } = makeService({
+        WALLETWALLET_API_KEY: 'ww_test_key',
+        APPLE_PASS_TYPE_ID: 'pass.example',
+        APPLE_TEAM_ID: 'TEAM1',
+        APPLE_PASS_CERT_PATH: '/nonexistent/pass-cert.pem',
+        APPLE_PASS_KEY_PATH: '/nonexistent/pass-key.pem',
+        APPLE_WWDR_CERT_PATH: '/nonexistent/wwdr.pem',
+      });
+      await notImpl(service.getApplePass('GRB-TEST1234'), 'signing failed');
+      assert.equal(fetchCalls, 0);
+    } finally {
+      restoreFetch(orig);
+    }
+  });
+
+  it('honours WALLETWALLET_BASE_URL override (trailing slash trimmed)', async () => {
+    const orig = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(url);
+      return {
+        ok: true,
+        json: async () => ({ applePass: Buffer.from('PK').toString('base64') }),
+      };
+    }) as never;
+    try {
+      const { service } = makeService({
+        WALLETWALLET_API_KEY: 'k',
+        WALLETWALLET_BASE_URL: 'https://wallet.internal.example/',
+      });
+      await service.getApplePass('GRB-TEST1234');
+      assert.equal(urls[0], 'https://wallet.internal.example/api/passes');
+    } finally {
+      restoreFetch(orig);
+    }
+  });
+});

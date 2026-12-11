@@ -5,6 +5,8 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
+  Collapse,
   Checkbox,
   Dialog,
   DialogActions,
@@ -27,10 +29,15 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import SaveIcon from '@mui/icons-material/Save';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import {
+  formatCurrency,
+} from '../atoms/PriceTag';
+import {
   getEventProducts,
+  resolveLocalizedEventConfig,
   SUPPORTED_LOCALES,
   type EventProduct,
   type FestivalDay,
@@ -38,7 +45,7 @@ import {
   type LocalizedEventContent,
   type SupportedLocale,
 } from '@garba/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { staffApi } from '../../services/staffApi';
 
 export interface AdminConfigFormProps {
@@ -114,11 +121,20 @@ const CURRENCY_OPTIONS: { code: string; label: string }[] = (() => {
  * currency, and active festival nights dynamically.
  */
 export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigFormProps) {
-  const [form, setForm] = useState<FestivalPricingConfig>(() => ({
+  const buildInitialForm = (): FestivalPricingConfig => ({
     ...config,
     slug: config.slug || slugifyTitle(config.festivalName),
     products: getEventProducts(config),
-  }));
+  });
+  const [form, setForm] = useState<FestivalPricingConfig>(buildInitialForm);
+  const [initialSnapshot, setInitialSnapshot] = useState(() =>
+    JSON.stringify(buildInitialForm()),
+  );
+  const isDirty = JSON.stringify(form) !== initialSnapshot;
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const [galleryDragIndex, setGalleryDragIndex] = useState<number | null>(null);
+  const galleryDragIndexRef = useRef<number | null>(null);
+  const [galleryDropActive, setGalleryDropActive] = useState(false);
   const [slugAutoSync, setSlugAutoSync] = useState<boolean>(
     () => !config.slug || config.slug === slugifyTitle(config.festivalName),
   );
@@ -136,6 +152,30 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
   const defaultLocale = (form.defaultLocale ?? 'en') as SupportedLocale;
   const isDefaultLocale = activeLocale === defaultLocale;
   const activeTranslation: LocalizedEventContent = form.translations?.[activeLocale] ?? {};
+
+  // Warn before leaving with unsaved CMS edits (refresh / navigation away).
+  useEffect(() => {
+    if (!isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty]);
+
+  const previewConfig = useMemo(
+    () => resolveLocalizedEventConfig(form, activeLocale),
+    [form, activeLocale],
+  );
+
+  const handleDiscard = () => {
+    const parsed = JSON.parse(initialSnapshot) as FestivalPricingConfig;
+    setForm(parsed);
+    setSlugAutoSync(parsed.slug === slugifyTitle(parsed.festivalName));
+    setSavedBanner(false);
+    setError(null);
+  };
 
   const updateTranslation = (patch: Partial<LocalizedEventContent>) => {
     setForm((prev) => ({
@@ -240,6 +280,10 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
   const handleGalleryFilesSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
+    await handleGalleryFiles(files);
+  };
+
+  const handleGalleryFiles = async (files: File[]) => {
     if (files.length === 0) return;
     try {
       setError(null);
@@ -265,6 +309,28 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
     } finally {
       setUploadingGallery(false);
     }
+  };
+
+  const handleGalleryDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setGalleryDropActive(false);
+    const files = Array.from(e.dataTransfer.files ?? []).filter((f) =>
+      f.type.startsWith('image/'),
+    );
+    if (files.length > 0) void handleGalleryFiles(files);
+  };
+
+  const handleGalleryDragOverItem = (targetIdx: number) => {
+    const dragIdx = galleryDragIndexRef.current;
+    if (dragIdx === null || dragIdx === targetIdx) return;
+    galleryDragIndexRef.current = targetIdx;
+    setGalleryDragIndex(targetIdx);
+    setForm((prev) => {
+      const next = [...(prev.galleryImageUrls ?? [])];
+      const [moved] = next.splice(dragIdx, 1);
+      next.splice(targetIdx, 0, moved);
+      return { ...prev, galleryImageUrls: next };
+    });
   };
 
   const updateGalleryImage = (index: number, url: string) => {
@@ -311,6 +377,7 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
       };
       setForm(payload);
       await onSave(payload);
+      setInitialSnapshot(JSON.stringify(payload));
       setSavedBanner(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save configuration');
@@ -327,6 +394,95 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
           <Alert severity="success">Configuration saved! Live pricing updated immediately.</Alert>
         )}
         {error && <Alert severity="error">{error}</Alert>}
+        {isDirty && (
+          <Alert
+            severity="warning"
+            action={
+              <Stack direction="row" spacing={1}>
+                <Button color="inherit" size="small" onClick={handleDiscard}>
+                  Discard
+                </Button>
+                <Button color="inherit" size="small" type="submit" disabled={saving}>
+                  Save changes
+                </Button>
+              </Stack>
+            }
+          >
+            You have unsaved changes.
+          </Alert>
+        )}
+
+        <Card
+          sx={{
+            position: 'sticky',
+            top: { xs: 56, sm: 64 },
+            zIndex: 2,
+          }}
+        >
+          <CardContent sx={{ p: 2 }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
+              <Typography variant="subtitle1" fontWeight={700}>
+                Live preview ({activeLocale.toUpperCase()})
+              </Typography>
+              <Button
+                size="small"
+                onClick={() => setPreviewOpen((p) => !p)}
+                aria-expanded={previewOpen}
+              >
+                {previewOpen ? 'Hide preview' : 'Show preview'}
+              </Button>
+            </Stack>
+            <Collapse in={previewOpen}>
+              <Stack spacing={1} sx={{ mt: 1 }}>
+                {previewConfig.heroImageUrl ? (
+                  <Box
+                    component="img"
+                    src={previewConfig.heroImageUrl}
+                    alt=""
+                    sx={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 1 }}
+                  />
+                ) : null}
+                <Typography variant="h6" fontWeight={800}>
+                  {previewConfig.festivalName || 'Festival name'}
+                </Typography>
+                {previewConfig.tagline ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {previewConfig.tagline}
+                  </Typography>
+                ) : null}
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Chip
+                    size="small"
+                    label={`${previewConfig.festivalDays.length} festival nights`}
+                  />
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={`All-days ${formatCurrency(form.allDaysAdultPrice, form.currency)}`}
+                  />
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={`Per night ${formatCurrency(form.dayPassAdultPrice, form.currency)}`}
+                  />
+                </Stack>
+                {(previewConfig.galleryImageUrls ?? []).length > 0 && (
+                  <Stack direction="row" spacing={1}>
+                    {(previewConfig.galleryImageUrls ?? []).slice(0, 4).map((src, i) => (
+                      <Box
+                        key={i}
+                        component="img"
+                        src={src}
+                        alt=""
+                        sx={{ width: 72, height: 48, objectFit: 'cover', borderRadius: 1 }}
+                      />
+                    ))}
+                  </Stack>
+                )}
+              </Stack>
+            </Collapse>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardContent sx={{ p: 3 }}>
@@ -684,24 +840,74 @@ export function AdminConfigForm({ config, isPublished, onSave }: AdminConfigForm
                   </Box>
 
                   {(form.galleryImageUrls ?? []).length === 0 ? (
-                    <Typography variant="body2" color="text.secondary">
-                      No gallery images added yet. Click &quot;Upload&quot; or &quot;Add URL&quot;.
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setGalleryDropActive(true);
+                      }}
+                      onDragLeave={() => setGalleryDropActive(false)}
+                      onDrop={handleGalleryDrop}
+                      sx={{
+                        display: 'block',
+                        p: 2,
+                        textAlign: 'center',
+                        borderRadius: 1,
+                        border: galleryDropActive ? '2px dashed' : '1px dashed',
+                        borderColor: galleryDropActive ? 'primary.main' : 'divider',
+                      }}
+                    >
+                      No gallery images added yet. Click &quot;Upload&quot; or &quot;Add URL&quot; — or drop image files here.
                     </Typography>
                   ) : (
-                    <Stack spacing={1}>
+                    <Stack
+                      spacing={1}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setGalleryDropActive(true);
+                      }}
+                      onDragLeave={() => setGalleryDropActive(false)}
+                      onDrop={handleGalleryDrop}
+                      sx={{
+                        borderRadius: 1,
+                        border: galleryDropActive ? '2px dashed' : '2px solid transparent',
+                        borderColor: galleryDropActive ? 'primary.main' : 'transparent',
+                        p: galleryDropActive ? 1 : 0,
+                      }}
+                    >
                       {(form.galleryImageUrls ?? []).map((url, idx) => (
                         <Box
                           key={idx}
+                          draggable
+                          onDragStart={(e) => {
+                            galleryDragIndexRef.current = idx;
+                            setGalleryDragIndex(idx);
+                            e.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            handleGalleryDragOverItem(idx);
+                          }}
+                          onDragEnd={() => {
+                            galleryDragIndexRef.current = null;
+                            setGalleryDragIndex(null);
+                          }}
                           sx={{
                             display: 'flex',
                             alignItems: 'center',
                             gap: 1.5,
+                            opacity: galleryDragIndex === idx ? 0.5 : 1,
                             p: 1,
                             borderRadius: 1,
                             border: '1px solid',
                             borderColor: 'divider',
                           }}
                         >
+                          <DragIndicatorIcon
+                            sx={{ cursor: 'grab', color: 'action.active', flexShrink: 0 }}
+                          />
                           {url ? (
                             <Box
                               component="img"

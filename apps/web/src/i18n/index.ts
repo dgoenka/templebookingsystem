@@ -66,11 +66,20 @@ i18n.use(initReactI18next).init({
 // Load the initial non-English locale after init (non-blocking).
 void ensureLocaleLoaded(savedLocale);
 
+// Keep <html lang> in sync so screen readers use the right pronunciation
+// rules and locale-aware CSS (Indic line-height) applies.
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = savedLocale;
+}
+
 i18n.on('languageChanged', (lng) => {
   const normalized = normalizeLocale(lng);
   void ensureLocaleLoaded(normalized);
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(STORAGE_KEY, normalized);
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = normalized;
   }
 });
 

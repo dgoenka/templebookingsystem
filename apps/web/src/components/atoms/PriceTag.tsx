@@ -1,4 +1,5 @@
 import { Typography, type TypographyProps } from '@mui/material';
+import i18n from '../../i18n';
 
 /**
  * Props for {@link PriceTag}.
@@ -13,9 +14,13 @@ export interface PriceTagProps extends TypographyProps {
 /**
  * Formats a numeric price cleanly using `Intl.NumberFormat`.
  */
-export function formatCurrency(amount: number, currency = 'USD'): string {
+export function formatCurrency(
+  amount: number,
+  currency = 'USD',
+  locale: string = i18n.language,
+): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
       minimumFractionDigits: amount % 1 === 0 ? 0 : 2,

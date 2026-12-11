@@ -1,4 +1,5 @@
 import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
+import { useCallback, useMemo, useState } from 'react';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -7,7 +8,7 @@ import { StaffLayout } from './components/templates/StaffLayout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { staffTheme } from './theme/staffTheme';
+import { createStaffTheme, type StaffColorMode } from './theme/staffTheme';
 
 // Authenticated pages (incl. the large config form) load on demand instead
 // of bloating the login screen's chunk.
@@ -40,7 +41,13 @@ function RouteFallback() {
   );
 }
 
-function StaffRouter() {
+function StaffRouter({
+  colorMode,
+  onToggleColorMode,
+}: {
+  colorMode: StaffColorMode;
+  onToggleColorMode: () => void;
+}) {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -61,7 +68,7 @@ function StaffRouter() {
   }
 
   return (
-    <StaffLayout>
+    <StaffLayout colorMode={colorMode} onToggleColorMode={onToggleColorMode}>
       <ErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
@@ -129,12 +136,33 @@ function StaffRouter() {
  * Root React application for the PBAC-gated Staff Operations Portal.
  */
 export function App() {
+  const [colorMode, setColorMode] = useState<StaffColorMode>(() => {
+    try {
+      return window.localStorage.getItem('garba_staff_color_mode') === 'dark'
+        ? 'dark'
+        : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+  const toggleColorMode = useCallback(() => {
+    setColorMode((prev) => {
+      const next: StaffColorMode = prev === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem('garba_staff_color_mode', next);
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+  }, []);
+  const theme = useMemo(() => createStaffTheme(colorMode), [colorMode]);
   return (
-    <ThemeProvider theme={staffTheme}>
+    <ThemeProvider theme={theme}>
       <CssBaseline />
       <AuthProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
-          <StaffRouter />
+          <StaffRouter colorMode={colorMode} onToggleColorMode={toggleColorMode} />
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

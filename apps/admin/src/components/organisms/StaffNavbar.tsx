@@ -19,6 +19,8 @@ import HowToRegIcon from '@mui/icons-material/HowToReg';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MenuIcon from '@mui/icons-material/Menu';
 import TuneIcon from '@mui/icons-material/Tune';
+import Brightness4Icon from '@mui/icons-material/Brightness4';
+import Brightness7Icon from '@mui/icons-material/Brightness7';
 import { useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -27,7 +29,13 @@ import { useAuth } from '../../context/AuthContext';
  * Organism rendering the Staff Operations Portal navigation bar.
  * Left burger menu holds navigation links on mobile; clicking the username opens the account menu.
  */
-export function StaffNavbar() {
+export function StaffNavbar({
+  colorMode,
+  onToggleColorMode,
+}: {
+  colorMode?: 'light' | 'dark';
+  onToggleColorMode?: () => void;
+} = {}) {
   const { user, can, logout } = useAuth();
   const location = useLocation();
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
@@ -205,6 +213,17 @@ export function StaffNavbar() {
             </Box>
           </Box>
 
+          {onToggleColorMode && (
+            <IconButton
+              color="inherit"
+              onClick={onToggleColorMode}
+              aria-label={colorMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={colorMode === 'dark'}
+              sx={{ ml: 1, flexShrink: 0 }}
+            >
+              {colorMode === 'dark' ? <Brightness7Icon /> : <Brightness4Icon />}
+            </IconButton>
+          )}
         </Toolbar>
       </Container>
     </AppBar>

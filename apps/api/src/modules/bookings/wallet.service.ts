@@ -73,6 +73,69 @@ export class WalletService {
   }
 
   /**
+   * Hosted wallet-pass fallback (WalletWallet API): used only when our own
+   * Apple certs / Google issuer are not configured. Signs with the vendor's
+   * certificates on their free tier (1,000 passes/month); own certs always
+   * take precedence when present. Returns the vendor response verbatim.
+   */
+  private walletWalletApiKey(): string | undefined {
+    return this.envConfig.get<string>('WALLETWALLET_API_KEY')?.trim() || undefined;
+  }
+
+  private async createWalletWalletPass(
+    record: BookingRecord,
+    festivalName: string,
+  ): Promise<{ applePass?: string; googleSaveUrl?: string }> {
+    const apiKey = this.walletWalletApiKey();
+    if (!apiKey) throw new Error('WalletWallet API is not configured');
+    const baseUrl = (
+      this.envConfig.get<string>('WALLETWALLET_BASE_URL')?.trim() ||
+      'https://api.walletwallet.dev'
+    ).replace(/\/+$/, '');
+    const itemLines = record.pricing.lineItems.map(
+      (item) =>
+        `${item.productName ?? item.key}${item.dayLabel ? ` (${item.dayLabel})` : ''} x${item.quantity} — ${this.money(record, item.subtotal)}`,
+    );
+    const response = await fetch(`${baseUrl}/api/passes`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        barcodeValue: record.confirmationCode,
+        barcodeFormat: 'QR',
+        barcodeAltText: record.confirmationCode,
+        logoText: festivalName,
+        organizationName: festivalName,
+        description: 'Temple booking pass',
+        colorPreset: 'red',
+        primaryFields: [
+          { label: 'Confirmation Code', value: record.confirmationCode },
+        ],
+        secondaryFields: [
+          { label: 'Status', value: record.status.replace(/_/g, ' ') },
+          { label: 'Total', value: this.money(record, record.pricing.totalAmount) },
+        ],
+        backFields: [
+          { label: 'Guest', value: record.payer.fullName },
+          { label: 'Email', value: record.payer.email },
+          ...itemLines.map((line) => ({ label: 'Item', value: line })),
+          { label: 'Note', value: 'All bookings are non-refundable.' },
+          {
+            label: 'At the gate',
+            value: 'Show this pass or your confirmation code at the temple entrance.',
+          },
+        ],
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`WalletWallet pass creation failed with HTTP ${response.status}`);
+    }
+    return (await response.json()) as { applePass?: string; googleSaveUrl?: string };
+  }
+
+  /**
    * Builds a signed Apple Wallet pass (`.pkpass` bytes).
    * Requires: APPLE_PASS_TYPE_ID, APPLE_TEAM_ID, APPLE_PASS_CERT_PATH,
    * APPLE_PASS_KEY_PATH, APPLE_WWDR_CERT_PATH.
@@ -83,13 +146,32 @@ export class WalletService {
     const certPath = this.envConfig.get<string>('APPLE_PASS_CERT_PATH')?.trim();
     const keyPath = this.envConfig.get<string>('APPLE_PASS_KEY_PATH')?.trim();
     const wwdrPath = this.envConfig.get<string>('APPLE_WWDR_CERT_PATH')?.trim();
-    if (!passTypeId || !teamId || !certPath || !keyPath || !wwdrPath) {
+    const ownAppleCertsConfigured = Boolean(
+      passTypeId && teamId && certPath && keyPath && wwdrPath,
+    );
+    if (!ownAppleCertsConfigured && !this.walletWalletApiKey()) {
       throw new NotImplementedException(
-        'Apple Wallet is not configured on this server (set APPLE_PASS_TYPE_ID, APPLE_TEAM_ID, APPLE_PASS_CERT_PATH, APPLE_PASS_KEY_PATH, APPLE_WWDR_CERT_PATH)',
+        'Apple Wallet is not configured on this server (set APPLE_PASS_TYPE_ID, APPLE_TEAM_ID, APPLE_PASS_CERT_PATH, APPLE_PASS_KEY_PATH, APPLE_WWDR_CERT_PATH, or WALLETWALLET_API_KEY)',
       );
     }
 
     const { record, festivalName } = await this.loadBooking(confirmationCode);
+
+    if (!ownAppleCertsConfigured) {
+      try {
+        const created = await this.createWalletWalletPass(record, festivalName);
+        if (!created.applePass) throw new Error('WalletWallet response missing applePass');
+        return Buffer.from(created.applePass, 'base64');
+      } catch (error) {
+        this.logger.error(
+          'WalletWallet Apple pass creation failed',
+          error instanceof Error ? error.stack : String(error),
+        );
+        throw new NotImplementedException(
+          'Apple Wallet pass could not be generated (wallet service error). Please use the PDF receipt instead.',
+        );
+      }
+    }
     const itemLines = record.pricing.lineItems.map(
       (item) =>
         `${item.productName ?? item.key}${item.dayLabel ? ` (${item.dayLabel})` : ''} x${item.quantity} — ${this.money(record, item.subtotal)}`,
@@ -169,11 +251,11 @@ export class WalletService {
         '-in',
         'manifest.json',
         '-signer',
-        certPath,
+        certPath!,
         '-inkey',
-        keyPath,
+        keyPath!,
         '-certfile',
-        wwdrPath,
+        wwdrPath!,
         '-outform',
         'DER',
         '-out',
@@ -209,14 +291,33 @@ export class WalletService {
       .get<string>('GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL')
       ?.trim();
     const privateKeyRaw = this.envConfig.get<string>('GOOGLE_WALLET_PRIVATE_KEY')?.trim();
-    if (!issuerId || !serviceAccountEmail || !privateKeyRaw) {
+    const ownGoogleIssuerConfigured = Boolean(
+      issuerId && serviceAccountEmail && privateKeyRaw,
+    );
+    if (!ownGoogleIssuerConfigured && !this.walletWalletApiKey()) {
       throw new NotImplementedException(
-        'Google Wallet is not configured on this server (set GOOGLE_WALLET_ISSUER_ID, GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL, GOOGLE_WALLET_PRIVATE_KEY)',
+        'Google Wallet is not configured on this server (set GOOGLE_WALLET_ISSUER_ID, GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL, GOOGLE_WALLET_PRIVATE_KEY, or WALLETWALLET_API_KEY)',
       );
     }
-    const privateKey = privateKeyRaw.replace(/\\n/g, '\n');
 
     const { record, festivalName } = await this.loadBooking(confirmationCode);
+
+    if (!ownGoogleIssuerConfigured) {
+      try {
+        const created = await this.createWalletWalletPass(record, festivalName);
+        if (!created.googleSaveUrl) throw new Error('WalletWallet response missing googleSaveUrl');
+        return { saveUrl: created.googleSaveUrl };
+      } catch (error) {
+        this.logger.error(
+          'WalletWallet Google pass creation failed',
+          error instanceof Error ? error.stack : String(error),
+        );
+        throw new NotImplementedException(
+          'Google Wallet link could not be generated (wallet service error). Please use the PDF receipt instead.',
+        );
+      }
+    }
+    const privateKey = privateKeyRaw!.replace(/\\n/g, '\n');
     const itemLines = record.pricing.lineItems
       .map(
         (item) =>

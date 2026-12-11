@@ -86,6 +86,12 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             justifyContent: 'space-between',
             cursor: 'pointer',
             gap: 1,
+            borderRadius: 1,
+            '&:focus-visible': {
+              outline: '2px solid',
+              outlineColor: 'primary.main',
+              outlineOffset: 2,
+            },
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
@@ -109,6 +115,14 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
           </Box>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {day.isOpenForCheckIn && day.isActive ? (
+              <Chip
+                size="small"
+                color="success"
+                variant="outlined"
+                label={t('booking.gateOpen')}
+              />
+            ) : null}
             {familyBundles > 0 && (
               <Chip
                 size="small"

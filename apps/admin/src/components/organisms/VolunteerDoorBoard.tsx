@@ -101,6 +101,8 @@ export interface VolunteerDoorBoardProps {
   ) => void | Promise<boolean>;
   onMarkPaid?: (bookingId: string, paymentMethod: GatePaymentMode) => void | Promise<boolean>;
   onFind?: () => void;
+  recentScans?: string[];
+  onRecentScan?: (code: string) => void;
 }
 
 function formatShortDay(day: FestivalDay): string {
@@ -150,6 +152,8 @@ export function VolunteerDoorBoard({
   onToggleDistribute,
   onMarkPaid,
   onFind,
+  recentScans,
+  onRecentScan,
 }: VolunteerDoorBoardProps) {
   const { user, can } = useAuth();
   const canCheckIn = can('bookings:checkin');
@@ -209,7 +213,13 @@ export function VolunteerDoorBoard({
 
   return (
     <Stack spacing={3} sx={{ width: '100%', minWidth: 0 }}>
-      <Card>
+      <Card
+        sx={{
+          position: 'sticky',
+          top: { xs: 56, sm: 64 },
+          zIndex: 3,
+        }}
+      >
         <CardContent sx={{ p: 2 }}>
           {isRegularVolunteer && (
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -281,6 +291,32 @@ export function VolunteerDoorBoard({
                   </Box>
                 </Button>
               </Stack>
+              {recentScans && recentScans.length > 0 && (
+                <Stack
+                  direction="row"
+                  spacing={0.75}
+                  flexWrap="wrap"
+                  useFlexGap
+                  sx={{ mt: 1 }}
+                >
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ alignSelf: 'center' }}
+                  >
+                    Recent:
+                  </Typography>
+                  {recentScans.map((code) => (
+                    <Chip
+                      key={code}
+                      label={code}
+                      size="small"
+                      variant="outlined"
+                      onClick={() => onRecentScan?.(code)}
+                    />
+                  ))}
+                </Stack>
+              )}
             </Grid>
             {!isRegularVolunteer && (
               <>
@@ -602,7 +638,7 @@ export function VolunteerDoorBoard({
                               setSelectedPaymentMode('CASH');
                               setPayTarget(booking);
                             }}
-                            sx={{ width: '100%', whiteSpace: 'nowrap' }}
+                            sx={{ width: '100%', whiteSpace: 'nowrap', minHeight: 44 }}
                           >
                             Pay
                           </Button>
@@ -661,7 +697,7 @@ export function VolunteerDoorBoard({
                                     targetDay?.id,
                                   )
                                 }
-                                sx={{ width: '100%', whiteSpace: 'nowrap' }}
+                                sx={{ width: '100%', whiteSpace: 'nowrap', minHeight: 44 }}
                               >
                                 {!targetDay
                                   ? 'Check-in closed'
@@ -692,6 +728,7 @@ export function VolunteerDoorBoard({
                                         width: '100%',
                                         whiteSpace: 'nowrap',
                                         pointerEvents: 'none',
+                                        minHeight: 44,
                                       }}
                                     >
                                       {prod.name} Delivered ({deliveredQty}/{qty})
@@ -716,7 +753,7 @@ export function VolunteerDoorBoard({
                                       });
                                       setDeliveryQty(Math.max(1, qty - deliveredQty));
                                     }}
-                                    sx={{ width: '100%', whiteSpace: 'nowrap' }}
+                                    sx={{ width: '100%', whiteSpace: 'nowrap', minHeight: 44 }}
                                   >
                                     {deliveredQty > 0
                                       ? `Deliver ${prod.name} (${deliveredQty}/${qty})`
@@ -766,6 +803,12 @@ export function VolunteerDoorBoard({
                   onClose={() => setScannerOpen(false)}
                   onScan={(code) => {
                     onSearchChange(code);
+                    onRecentScan?.(code);
+                    try {
+                      navigator.vibrate?.(30);
+                    } catch {
+                      /* vibration unsupported */
+                    }
                     setScannerOpen(false);
                   }}
                 />

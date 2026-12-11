@@ -14,6 +14,11 @@ import AppleIcon from '@mui/icons-material/Apple';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DownloadIcon from '@mui/icons-material/Download';
 import PrintIcon from '@mui/icons-material/Print';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import CheckIcon from '@mui/icons-material/Check';
+import ShareIcon from '@mui/icons-material/Share';
+import EventIcon from '@mui/icons-material/Event';
+import { formatCurrency } from '../atoms/PriceTag';
 import type { BookingRecord, FestivalPricingConfig } from '@garba/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
@@ -43,6 +48,80 @@ export function ConfirmationReceipt({
   const { t } = useTranslation();
   const [walletBusy, setWalletBusy] = useState<'apple' | 'google' | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(booking.confirmationCode);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = booking.confirmationCode;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const whatsAppUrl = `https://wa.me/?text=${encodeURIComponent(
+    `${config.festivalName}: ${booking.confirmationCode} — ${formatCurrency(booking.pricing.totalAmount, booking.pricing.currency)}`,
+  )}`;
+
+  const handleAddToCalendar = () => {
+    const days = config.festivalDays ?? [];
+    const fmt = (iso: string) => iso.replace(/-/g, '');
+    const nextDay = (iso: string) => {
+      const d = new Date(`${iso}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + 1);
+      return d.toISOString().slice(0, 10);
+    };
+    const makeEvent = (start: string, endExclusive: string, uid: string) =>
+      [
+        'BEGIN:VEVENT',
+        `UID:${uid}@temple-events`,
+        `DTSTART;VALUE=DATE:${fmt(start)}`,
+        `DTEND;VALUE=DATE:${fmt(endExclusive)}`,
+        `SUMMARY:${config.festivalName}`,
+        `DESCRIPTION:${t('confirmation.showAtDoor')} ${booking.confirmationCode}`,
+        'END:VEVENT',
+      ].join('\r\n');
+    const events: string[] = [];
+    const sel = booking.selection;
+    const hasAllDays =
+      (sel.allDaysAdults ?? 0) + (sel.allDaysChildren ?? 0) + (sel.allDaysInfants ?? 0) > 0;
+    if (hasAllDays && days.length > 0) {
+      events.push(
+        makeEvent(
+          days[0].date,
+          nextDay(days[days.length - 1].date),
+          `${booking.confirmationCode}-alldays`,
+        ),
+      );
+    }
+    const byId = new Map(days.map((d) => [d.id, d.date]));
+    for (const ds of sel.daySelections ?? []) {
+      const date = byId.get(ds.dayId);
+      if (date) {
+        events.push(makeEvent(date, nextDay(date), `${booking.confirmationCode}-${ds.dayId}`));
+      }
+    }
+    if (!events.length) return;
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Temple Events//Booking//EN',
+      ...events,
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${booking.confirmationCode}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   const isAppleDevice =
@@ -87,7 +166,8 @@ export function ConfirmationReceipt({
   };
 
   return (
-    <Card sx={{ maxWidth: 680, mx: 'auto', borderWidth: 2, borderColor: 'success.main' }}>
+    <Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+    <Card sx={{ width: '100%', maxWidth: 680, mx: 'auto', borderWidth: 2, borderColor: 'success.main' }}>
       <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
         <Stack spacing={{ xs: 2, sm: 2.5 }} alignItems="center" textAlign="center">
           <CheckCircleIcon color="success" sx={{ fontSize: { xs: 44, sm: 56 } }} />
@@ -127,6 +207,16 @@ export function ConfirmationReceipt({
             >
               {booking.confirmationCode}
             </Typography>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={copied ? <CheckIcon /> : <ContentCopyIcon />}
+              onClick={handleCopyCode}
+              aria-live="polite"
+              sx={{ mt: 1 }}
+            >
+              {copied ? t('booking.copied') : t('booking.copyCode')}
+            </Button>
           </Box>
 
           <Box
@@ -250,6 +340,25 @@ export function ConfirmationReceipt({
             {t('confirmation.printPass')}
           </Button>
           <Button
+            variant="outlined"
+            startIcon={<ShareIcon />}
+            component="a"
+            href={whatsAppUrl}
+            target="_blank"
+            rel="noreferrer"
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
+            {t('booking.shareWhatsApp')}
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<EventIcon />}
+            onClick={handleAddToCalendar}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
+            {t('booking.addToCalendar')}
+          </Button>
+          <Button
             variant="contained"
             startIcon={<AddCircleIcon />}
             onClick={onBookAnother}
@@ -260,5 +369,6 @@ export function ConfirmationReceipt({
         </Stack>
       </CardContent>
     </Card>
+    </Box>
   );
 }

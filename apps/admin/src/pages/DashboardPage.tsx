@@ -22,6 +22,9 @@ import GroupIcon from '@mui/icons-material/Group';
 import HowToRegIcon from '@mui/icons-material/HowToReg';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import TuneIcon from '@mui/icons-material/Tune';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import TrendingFlatIcon from '@mui/icons-material/TrendingFlat';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import type { DashboardOverview } from '@garba/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -98,6 +101,13 @@ export function DashboardPage() {
   const totals = overview?.totals;
   const currencyEntries = totals ? Object.entries(totals.revenueByCurrency) : [];
   const dailyMax = Math.max(1, ...(overview?.dailyBookings.map((d) => d.count) ?? [1]));
+  const bookingsDelta = (() => {
+    const daily = overview?.dailyBookings ?? [];
+    if (daily.length < 2) return null;
+    const today = daily[daily.length - 1].count;
+    const yesterday = daily[daily.length - 2].count;
+    return today - yesterday;
+  })();
 
   return (
     <Stack spacing={3} sx={{ width: '100%' }}>
@@ -112,6 +122,23 @@ export function DashboardPage() {
               ? ` · updated ${new Date(overview.generatedAt).toLocaleTimeString()}`
               : ''}
           </Typography>
+          {bookingsDelta !== null && (
+            <Chip
+              size="small"
+              color={bookingsDelta > 0 ? 'success' : bookingsDelta < 0 ? 'warning' : 'default'}
+              icon={
+                bookingsDelta > 0 ? (
+                  <TrendingUpIcon fontSize="small" />
+                ) : bookingsDelta < 0 ? (
+                  <TrendingDownIcon fontSize="small" />
+                ) : (
+                  <TrendingFlatIcon fontSize="small" />
+                )
+              }
+              label={`${bookingsDelta > 0 ? '+' : ''}${bookingsDelta} bookings today vs yesterday`}
+              sx={{ mt: 1 }}
+            />
+          )}
         </Box>
         <Button
           variant="outlined"
@@ -265,6 +292,12 @@ export function DashboardPage() {
                         label="Checked In"
                         value={`${ev.checkedInBookings}`}
                         sub={`${ev.checkInRate}% of paid`}
+                      />
+                      <LinearProgress
+                        variant="determinate"
+                        value={Math.min(100, Math.max(0, ev.checkInRate))}
+                        aria-label={`Check-in rate ${ev.checkInRate}%`}
+                        sx={{ mt: 1, height: 8, borderRadius: 4 }}
                       />
                     </Grid>
                     <Grid size={{ xs: 6, sm: 4, md: 2 }}>
