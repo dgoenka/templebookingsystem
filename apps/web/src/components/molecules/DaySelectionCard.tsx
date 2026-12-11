@@ -130,12 +130,25 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
               display: 'flex',
               alignItems: 'flex-start',
               gap: 1,
-              flexWrap: 'wrap',
               justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+              flexWrap: 'nowrap',
               order: { xs: 2, sm: 2 },
               width: { xs: '100%', sm: 'auto' },
             }}
           >
+            {/* Chips wrap among themselves; the expand icon stays pinned to
+                the first line's right edge (alignSelf flex-start), never
+                dragged down when chips wrap to a second line. */}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 1,
+                flexWrap: 'wrap',
+                flex: '1 1 auto',
+                minWidth: 0,
+              }}
+            >
             {day.isOpenForCheckIn && day.isActive ? (
               <Chip
                 size="small"
@@ -159,6 +172,7 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
                 label={t('booking.selectedCount', { count: totalGuests })}
               />
             )}
+            </Box>
             {expanded ? (
               <ExpandLessIcon sx={{ ml: 'auto', mt: -1, alignSelf: 'flex-start', flexShrink: 0 }} />
             ) : (
