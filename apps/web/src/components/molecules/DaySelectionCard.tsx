@@ -82,7 +82,8 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
           }}
           sx={{
             display: 'flex',
-            alignItems: 'flex-start',
+            flexDirection: { xs: 'column', sm: 'row' },
+            alignItems: { xs: 'stretch', sm: 'flex-start' },
             justifyContent: 'space-between',
             cursor: 'pointer',
             gap: 1,
@@ -95,14 +96,23 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
             },
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 1.5,
+              minWidth: 0,
+              order: { xs: 2, sm: 1 },
+              flex: { xs: '1 1 auto', sm: '1 1 200px' },
+            }}
+          >
             <EventAvailableIcon color={totalGuests > 0 ? 'primary' : 'action'} sx={{ flexShrink: 0 }} />
             <Box
               sx={{
                 display: 'flex',
-                alignItems: 'baseline',
-                gap: 1,
-                flexWrap: 'wrap',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 0.25,
                 minWidth: 0,
               }}
             >
@@ -121,7 +131,9 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
               alignItems: 'flex-start',
               gap: 1,
               flexWrap: 'wrap',
-              justifyContent: 'flex-end',
+              justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+              order: { xs: 1, sm: 2 },
+              width: { xs: '100%', sm: 'auto' },
             }}
           >
             {day.isOpenForCheckIn && day.isActive ? (
@@ -147,7 +159,11 @@ export function DaySelectionCard({ day, selection, config, onChange }: DaySelect
                 label={t('booking.selectedCount', { count: totalGuests })}
               />
             )}
-            {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            {expanded ? (
+              <ExpandLessIcon sx={{ ml: 'auto', flexShrink: 0 }} />
+            ) : (
+              <ExpandMoreIcon sx={{ ml: 'auto', flexShrink: 0 }} />
+            )}
           </Box>
         </Box>
 
