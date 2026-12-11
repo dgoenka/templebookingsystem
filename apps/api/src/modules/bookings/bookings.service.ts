@@ -235,16 +235,34 @@ export class BookingsService {
 
   /** Stable fingerprint of a booking submission for idempotency binding. */
   private hashBookingPayload(payload: CreateBookingPayload): string {
+    const rawPhone = payload.payer.phone?.trim() ?? '';
+    const phoneDigits = rawPhone.replace(/\D/g, '');
     const canonical = {
       eventId: payload.eventId ?? '',
       payer: {
         fullName: payload.payer.fullName?.trim() ?? '',
         email: payload.payer.email?.trim().toLowerCase() ?? '',
-        phone: payload.payer.phone?.trim() ?? '',
+        // Formatting-only phone differences (+1 415-… vs +1415…) must not
+        // turn a legitimate retry into a 409.
+        phone: rawPhone.startsWith('+') ? `+${phoneDigits}` : phoneDigits,
         age: payload.payer.age,
         preferredLocale: payload.payer.preferredLocale ?? '',
       },
-      selection: payload.selection,
+      // Hash the canonical (merged/deduped) selection, sorted by id:
+      // reordered days/products or split duplicate entries describe the
+      // same purchase and must replay, so order must not affect the hash.
+      selection: (() => {
+        const normalized = normalizeBookingSelection(payload.selection);
+        return {
+          ...normalized,
+          daySelections: [...normalized.daySelections].sort((a, b) =>
+            a.dayId.localeCompare(b.dayId),
+          ),
+          productSelections: [...(normalized.productSelections ?? [])].sort((a, b) =>
+            a.productId.localeCompare(b.productId),
+          ),
+        };
+      })(),
       paymentMethod: payload.paymentMethod,
       notes: payload.notes?.trim() ?? '',
     };

@@ -5,7 +5,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test dist/**/*.spec.js"
+    "test": "npm run build && node --test \"dist/**/*.spec.js\""
   },
   "devDependencies": {
     "@types/node": "^22.10.1",

@@ -330,6 +330,15 @@ export class FestivalConfigService {
       if (typeof day.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day.date)) {
         fail(`festival day "${day.id}" date must be YYYY-MM-DD`);
       }
+      const [year, month, dom] = day.date.split('-').map(Number);
+      const parsedDate = new Date(Date.UTC(year, month - 1, dom));
+      if (
+        parsedDate.getUTCFullYear() !== year ||
+        parsedDate.getUTCMonth() !== month - 1 ||
+        parsedDate.getUTCDate() !== dom
+      ) {
+        fail(`festival day "${day.id}" date must be a real calendar date (YYYY-MM-DD)`);
+      }
       if (typeof day.label !== 'string' || !day.label.trim() || day.label.length > 120) {
         fail(`festival day "${day.id}" needs a label (max 120 chars)`);
       }
@@ -713,6 +722,10 @@ export class FestivalConfigService {
     if (normalizedKey) {
       duplicate.idempotencyKey = normalizedKey;
     }
+
+    // Never persist a duplicate the create/update paths would reject
+    // (e.g. a legacy source with zero days) — fail loudly instead.
+    this.assertValidConfig(duplicate);
 
     // The generated slug suffix makes collisions vanishingly unlikely, but
     // retry with a fresh suffix rather than ever surfacing a 500 here.

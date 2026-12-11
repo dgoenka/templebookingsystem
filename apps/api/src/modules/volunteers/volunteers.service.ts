@@ -194,7 +194,11 @@ export class VolunteersService {
           throw new BadRequestException('Check-in is not open for this day');
         }
       } else {
-        resolvedDayId = getLatestOpenedDay(festivalDays)?.id;
+        // Implicit resolution must never pick an inactive day that was
+        // left flagged open; the explicit-dayId path already refuses those.
+        resolvedDayId = getLatestOpenedDay(
+          festivalDays.filter((d) => d && d.isActive),
+        )?.id;
       }
 
       const selection = booking.selection ?? {
@@ -227,7 +231,10 @@ export class VolunteersService {
       } else if (checkedIn) {
         throw new BadRequestException('No festival day is currently open for check-in');
       } else {
+        // Whole-booking uncheck: clear per-day stamps too, so checkedInDays
+        // can never contradict checkedIn=false.
         booking.checkedIn = false;
+        booking.checkedInDays = [];
       }
 
       booking.checkedInAt = booking.checkedIn ? new Date() : null;
